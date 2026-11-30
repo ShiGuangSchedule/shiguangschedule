@@ -104,6 +104,8 @@ class AndroidAppSettingsRepository(
 
             prefs[AndroidAppSettingsModel.KEY_AUTO_CONTROL_MODE] = updated.autoControlMode.value
             prefs[AndroidAppSettingsModel.KEY_COMPAT_WEARABLE_SYNC] = updated.compatWearableSync
+            prefs[AndroidAppSettingsModel.KEY_AUTO_MODE_START_OFFSET_MINUTES] = updated.autoModeOffset.start
+            prefs[AndroidAppSettingsModel.KEY_AUTO_MODE_END_OFFSET_MINUTES] = updated.autoModeOffset.end
         }
     }
 }

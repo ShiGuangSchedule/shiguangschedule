@@ -105,6 +105,16 @@
         <item>Sunday</item>
     </string-array>
 
+
+    <!-- Numeric units -->
+    <string name="unit_year">yr</string>
+    <string name="unit_month">mo</string>
+    <string name="unit_day">d</string>
+    <string name="unit_hour">h</string>
+    <string name="unit_minute">min</string>
+    <string name="unit_second">s</string>
+    <string name="unit_count">pcs</string>
+
     <!-- Notifications and Alarms -->
     <string name="format_week_display">Wk %1$d</string>
     <string name="notification_channel_desc_course_alert">Course reminder notifications</string>
@@ -641,4 +651,13 @@
     <string name="toast_code_not_found">Adapter code not found, please update the school repository first</string>
     <string name="toast_push_success_format">Pushed to %1$d browser extension(s)</string>
     <string name="toast_push_failed_format">Push failed: %1$s</string>
+    <string name="a11y_expand">Expand</string>
+    <string name="a11y_collapse">Collapse</string>
+    <string name="a11y_decrease">Decrease</string>
+    <string name="a11y_increase">Increase</string>
+    <string name="item_auto_mode_time_offset">Auto mode time offset</string>
+    <string name="item_auto_mode_start_advance">Enter mode earlier</string>
+    <string name="desc_auto_mode_start_advance">Minutes before class starts</string>
+    <string name="item_auto_mode_end_delay">Exit mode later</string>
+    <string name="desc_auto_mode_end_delay">Minutes after class ends</string>
 </resources>

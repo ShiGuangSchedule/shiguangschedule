@@ -5,7 +5,6 @@ package com.xingheyuzhuan.shiguangschedule.ui.components.settingsgroup.items
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
@@ -40,31 +39,19 @@ fun SettingsRow(
     val itemShapes = shapes ?: LocalItemShapes.current
         ?: ListItemDefaults.segmentedShapes(index = 0, count = 1)
 
-    if (onClick != null) {
-        SegmentedListItem(
-            onClick = onClick,
-            shapes = itemShapes,
-            modifier = modifier,
-            enabled = enabled,
-            leadingContent = leading,
-            trailingContent = trailing,
-            supportingContent = supporting,
-            verticalAlignment = Alignment.CenterVertically,
-            colors = colors,
-            elevation = ListItemDefaults.elevation(elevation = 2.dp),
-            content = content
-        )
-    } else {
-        ListItem(
-            headlineContent = content,
-            modifier = modifier,
-            supportingContent = supporting,
-            leadingContent = leading,
-            trailingContent = trailing,
-            colors = colors,
-            shadowElevation = 2.dp
-        )
-    }
+    SegmentedListItem(
+        onClick = onClick ?: {},
+        shapes = itemShapes,
+        modifier = modifier,
+        enabled = enabled,
+        leadingContent = leading,
+        trailingContent = trailing,
+        supportingContent = supporting,
+        verticalAlignment = Alignment.CenterVertically,
+        colors = colors,
+        elevation = ListItemDefaults.elevation(elevation = 2.dp),
+        content = content
+    )
 }
 
 /** 设置行专用标准图标（24dp）。 */

@@ -103,6 +103,15 @@
         <item>週六</item>
         <item>週日</item>
     </string-array>
+
+    <!-- 數字單位 -->
+    <string name="unit_year">年</string>
+    <string name="unit_month">月</string>
+    <string name="unit_day">日</string>
+    <string name="unit_hour">小時</string>
+    <string name="unit_minute">分鐘</string>
+    <string name="unit_second">秒</string>
+    <string name="unit_count">個</string>
     
     <!-- 通知與鬧鐘 -->
     <string name="format_week_display">%1$d週</string>
@@ -642,4 +651,13 @@
     <string name="toast_code_not_found">適配代碼不存在，請先更新學校倉庫</string>
     <string name="toast_push_success_format">已推送給 %1$d 個瀏覽器插件</string>
     <string name="toast_push_failed_format">推送失敗：%1$s</string>
+    <string name="a11y_expand">展開</string>
+    <string name="a11y_collapse">收合</string>
+    <string name="a11y_decrease">減少</string>
+    <string name="a11y_increase">增加</string>
+    <string name="item_auto_mode_time_offset">自動模式時間偏移</string>
+    <string name="item_auto_mode_start_advance">提前進入模式</string>
+    <string name="desc_auto_mode_start_advance">課程開始前多少分鐘進入</string>
+    <string name="item_auto_mode_end_delay">延後退出模式</string>
+    <string name="desc_auto_mode_end_delay">課程結束後多少分鐘退出</string>
 </resources>

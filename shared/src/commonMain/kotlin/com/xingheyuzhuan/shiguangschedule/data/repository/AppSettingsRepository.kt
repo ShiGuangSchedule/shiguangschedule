@@ -7,7 +7,6 @@ import com.xingheyuzhuan.shiguangschedule.data.db.main.CourseTableConfig
 import com.xingheyuzhuan.shiguangschedule.data.db.main.CourseTableConfigDao
 import com.xingheyuzhuan.shiguangschedule.data.db.main.CourseTableDao
 import com.xingheyuzhuan.shiguangschedule.data.model.AppSettingsModel
-import com.xingheyuzhuan.shiguangschedule.data.model.schedule_style.ScheduleGridStyleProto
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -39,7 +38,6 @@ import kotlin.time.Clock
 @Single
 class AppSettingsRepository(
     @Named("AppSettings") private val dataStore: DataStore<Preferences>,
-    private val styleDataStore: DataStore<ScheduleGridStyleProto>,
     private val courseTableDao: CourseTableDao,
     private val courseTableConfigDao: CourseTableConfigDao,
     @Named("FilesDir") private val filesDir: Path,
@@ -77,37 +75,6 @@ class AppSettingsRepository(
     }
 
     /**
-     * 检查并执行旧版壁纸路径的“消费式迁移”
-     * 只有当旧 styleDataStore 中有路径，且新架构未设置时才会触发，迁移后立即清空旧路径。
-     */
-    private suspend fun checkAndMigrateIfNeeded() {
-        try {
-            val styleProto = styleDataStore.data.first()
-            val oldPath = styleProto.background_image_path
-
-            if (!oldPath.isNullOrEmpty()) {
-                val currentSettings = getAppSettingsOnce()
-
-                if (currentSettings.backgroundImagePath.light.isEmpty() && currentSettings.backgroundImagePath.dark.isEmpty()) {
-                    val updatedSettings = currentSettings.copy(
-                        backgroundImagePath = currentSettings.backgroundImagePath.copy(
-                            light = oldPath,
-                            dark = oldPath
-                        )
-                    )
-                    insertOrUpdateAppSettings(updatedSettings)
-                }
-
-                styleDataStore.updateData { currentProto ->
-                    currentProto.copy(background_image_path = "")
-                }
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-    }
-
-    /**
      * 获取当前生效的壁纸图片绝对路径字符串。
      * 严格根据深浅色模式独立路径读取，互不干扰。
      *
@@ -115,8 +82,6 @@ class AppSettingsRepository(
      * @return 壁纸文件的绝对路径字符串；若未设置壁纸或文件在磁盘上实际不存在则返回 null。
      */
     suspend fun getActiveWallpaperPath(isDarkTheme: Boolean): String? {
-        checkAndMigrateIfNeeded()
-
         val appSettings = getAppSettingsOnce()
 
         val pathSetting = if (isDarkTheme) {

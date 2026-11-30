@@ -148,4 +148,20 @@ class NotificationSettingsViewModel(
             }
         }
     }
+
+    fun onAutoModeStartOffsetChanged(minutes: Int) {
+        viewModelScope.launch {
+            androidAppSettingsRepository.updateSettings {
+                it.copy(autoModeOffset = it.autoModeOffset.copy(start = minutes))
+            }
+        }
+    }
+
+    fun onAutoModeEndOffsetChanged(minutes: Int) {
+        viewModelScope.launch {
+            androidAppSettingsRepository.updateSettings {
+                it.copy(autoModeOffset = it.autoModeOffset.copy(end = minutes))
+            }
+        }
+    }
 }

@@ -8,15 +8,16 @@ import android.os.Build
 import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.xingheyuzhuan.shiguangschedule.MainActivity
 import com.xingheyuzhuan.shiguangschedule.data.repository.AppSettingsRepository
 import com.xingheyuzhuan.shiguangschedule.data.repository.WidgetRepository
 import kotlinx.coroutines.flow.first
+import org.koin.android.annotation.KoinWorker
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import org.koin.android.annotation.KoinWorker
 
 /**
  * 课程提醒同步服务
@@ -100,7 +101,7 @@ class CourseNotificationWorker(
         }
 
         val intent = Intent(applicationContext, CourseAlarmReceiver::class.java).apply {
-            this.action = "com.xingheyuzhuan.shiguangschedule.ACTION_COURSE_REMIND"
+            this.action = CourseAlarmReceiver.ACTION_COURSE_REMIND
             putExtra(CourseAlarmReceiver.EXTRA_ALARM_SLOT_ID, requestCode)
             putExtra(CourseAlarmReceiver.EXTRA_COURSE_ID, courseId)
             putExtra(CourseAlarmReceiver.EXTRA_COURSE_NAME, name)
@@ -115,7 +116,14 @@ class CourseNotificationWorker(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent)
+        val showIntent = PendingIntent.getActivity(
+            applicationContext,
+            0,
+            Intent(applicationContext, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val alarmClockInfo = AlarmManager.AlarmClockInfo(triggerTime, showIntent)
+        alarmManager.setAlarmClock(alarmClockInfo, pendingIntent)
     }
 
     /**
@@ -125,7 +133,7 @@ class CourseNotificationWorker(
         for (i in 0 until ALARM_SLOT_COUNT) {
             val requestCode = ALARM_SLOT_START_ID + i
             val intent = Intent(applicationContext, CourseAlarmReceiver::class.java).apply {
-                this.action = "com.xingheyuzhuan.shiguangschedule.ACTION_COURSE_REMIND"
+                this.action = CourseAlarmReceiver.ACTION_COURSE_REMIND
             }
 
             val pendingIntent = PendingIntent.getBroadcast(

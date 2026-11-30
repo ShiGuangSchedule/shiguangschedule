@@ -34,6 +34,10 @@
     <string name="section_title_general">常规</string>
     <string name="section_title_advanced">高级</string>
     <string name="section_title_permission">权限</string>
+    <string name="a11y_expand">展开</string>
+    <string name="a11y_collapse">收起</string>
+    <string name="a11y_decrease">减少</string>
+    <string name="a11y_increase">增加</string>
 
     <!-- 主界面及今日课表 -->
     <string name="nav_today_schedule">今日课表</string>
@@ -118,6 +122,15 @@
     </string-array>
     <string name="format_week_display">%1$d周</string>
 
+    <!-- 数字单位 -->
+    <string name="unit_year">年</string>
+    <string name="unit_month">月</string>
+    <string name="unit_day">日</string>
+    <string name="unit_hour">小时</string>
+    <string name="unit_minute">分钟</string>
+    <string name="unit_second">秒</string>
+    <string name="unit_count">个</string>
+
     <!-- 通知与闹钟 -->
     <string name="notification_channel_desc_course_alert">上课提醒通知</string>
     <string name="notification_title_course_alert">上课提醒</string>
@@ -177,6 +190,11 @@
     <string name="item_promoted_notifications">实时动态通知</string>
     <string name="dialog_title_notification_permission_denied">需要通知权限</string>
     <string name="dialog_text_notification_permission_denied">为了接收课程提醒，请允许应用发送通知。</string>
+    <string name="item_auto_mode_time_offset">自动模式时间偏移</string>
+    <string name="item_auto_mode_start_advance">提前进入模式</string>
+    <string name="desc_auto_mode_start_advance">课程开始前多少分钟进入</string>
+    <string name="item_auto_mode_end_delay">延后退出模式</string>
+    <string name="desc_auto_mode_end_delay">课程结束后多少分钟退出</string>
 
     <!-- 设置选项 -->
     <string name="title_schedule_settings">课程表设置</string>
