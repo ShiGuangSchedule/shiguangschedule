@@ -54,6 +54,7 @@ import dev.nucleusframework.application.DecoratedWindow
 import dev.nucleusframework.application.NucleusBackend
 import dev.nucleusframework.application.nucleusApplication
 import dev.nucleusframework.autolaunch.AutoLaunch
+import dev.nucleusframework.window.LocalWindowChromeInsets
 import dev.nucleusframework.window.WindowAppearance
 import dev.nucleusframework.window.WindowAppearanceMode
 import dev.nucleusframework.window.WindowBackground
@@ -178,6 +179,7 @@ fun main(args: Array<String>) {
 
                     WindowScaffold(
                         titleBar = {
+                            val insets = LocalWindowChromeInsets.current
                             val titleBarBg = MaterialTheme.colorScheme.surfaceContainer
 
                             val viewModel: SettingsViewModel = koinViewModel()
@@ -194,6 +196,7 @@ fun main(args: Array<String>) {
                                 Row(
                                     modifier = Modifier
                                         .align(Alignment.CenterStart)
+                                        .padding(insets.controlsInsets)
                                         .padding(start = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
