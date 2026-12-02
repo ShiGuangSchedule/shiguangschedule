@@ -1,9 +1,6 @@
 package com.xingheyuzhuan.shiguangschedule.ui.schedule
 
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,8 +20,10 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -71,6 +70,7 @@ import com.xingheyuzhuan.shiguangschedule.ui.schedule.components.ScheduleGridVie
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.components.WeekSelectorBottomSheet
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.components.rememberScheduleGridState
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.model.MergedCourseBlock
+import com.xingheyuzhuan.shiguangschedule.ui.schedule.model.ScheduleUiState
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.model.WeeklyScheduleUiState
 import com.xingheyuzhuan.shiguangschedule.ui.theme.LocalIsDarkTheme
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -82,7 +82,6 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -90,7 +89,6 @@ import shiguangschedule.shared.generated.resources.Res
 import shiguangschedule.shared.generated.resources.action_select_table
 import shiguangschedule.shared.generated.resources.arrow_drop_down_24px
 import shiguangschedule.shared.generated.resources.format_week_display
-import shiguangschedule.shared.generated.resources.ic_launcher_foreground
 import shiguangschedule.shared.generated.resources.snackbar_add_course_within_semester
 import shiguangschedule.shared.generated.resources.swap_horiz_24px
 import shiguangschedule.shared.generated.resources.title_current_week
@@ -101,24 +99,17 @@ import kotlin.time.Clock
 
 private const val INFINITE_PAGER_CENTER = Int.MAX_VALUE / 2
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun WeeklyScheduleScreen(
     onNavigate: (Destination) -> Unit,
     onBack: () -> Unit,
     viewModel: WeeklyScheduleViewModel = koinViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val scheduleUiState by viewModel.scheduleUiState.collectAsStateWithLifecycle()
 
-    val isDataReady = remember(uiState.timeSlots) {
-        uiState.timeSlots.isNotEmpty()
-    }
-
-    Crossfade(
-        targetState = isDataReady,
-        animationSpec = tween(durationMillis = 300),
-        modifier = Modifier.fillMaxSize()
-    ) { ready ->
-        if (!ready) {
+    when (val state = scheduleUiState) {
+        is ScheduleUiState.Loading -> {
             Surface(
                 modifier = Modifier.fillMaxSize(),
                 color = MaterialTheme.colorScheme.background
@@ -127,16 +118,13 @@ fun WeeklyScheduleScreen(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
-                    Image(
-                        painter = painterResource(Res.drawable.ic_launcher_foreground),
-                        contentDescription = null,
-                        modifier = Modifier.size(96.dp)
-                    )
+                    LoadingIndicator(modifier = Modifier.size(48.dp))
                 }
             }
-        } else {
+        }
+        is ScheduleUiState.Ready -> {
             WeeklyScheduleContentLoaded(
-                uiState = uiState,
+                uiState = state.data,
                 viewModel = viewModel,
                 onNavigate = onNavigate,
             )

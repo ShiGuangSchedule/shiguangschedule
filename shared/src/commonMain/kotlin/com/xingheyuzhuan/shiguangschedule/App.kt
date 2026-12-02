@@ -8,7 +8,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
@@ -69,8 +68,8 @@ fun App() {
     val viewModel: SettingsViewModel = koinViewModel()
     val state by viewModel.uiState.collectAsState()
 
-    if (state.isReady) {
-        ShiguangScheduleTheme(settings = state.appSettings) {
+    ShiguangScheduleTheme(settings = state.appSettings) {
+        if (state.isReady) {
             val startDest = remember(state.appSettings.startScreen) {
                 when (state.appSettings.startScreen) {
                     StartScreen.COURSE_SCHEDULE -> Destination.CourseSchedule
@@ -79,8 +78,6 @@ fun App() {
             }
             AppNavigation(startDestination = startDest)
         }
-    } else {
-        Surface(modifier = Modifier.fillMaxSize()) {}
     }
 }
 

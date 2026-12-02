@@ -46,6 +46,12 @@ data class WeeklyScheduleUiState(
     val wallpaperPath: String? = null
 )
 
+/** 课表页面唯一对外暴露的状态。 */
+sealed interface ScheduleUiState {
+    data object Loading : ScheduleUiState
+    data class Ready(val data: WeeklyScheduleUiState) : ScheduleUiState
+}
+
 /**
  * 规范化课程坐标的中间对象
  */

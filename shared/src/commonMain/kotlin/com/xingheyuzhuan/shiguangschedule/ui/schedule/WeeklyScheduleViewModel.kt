@@ -11,6 +11,7 @@ import com.xingheyuzhuan.shiguangschedule.data.repository.StyleSettingsRepositor
 import com.xingheyuzhuan.shiguangschedule.data.repository.TimeScheduleRepository
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.components.ScheduleGridStyleComposed.Companion.toComposedStyle
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.model.ScheduleConfigPackage
+import com.xingheyuzhuan.shiguangschedule.ui.schedule.model.ScheduleUiState
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.model.WeeklyScheduleUiState
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.util.CourseMergeUtils.gridScaleToTime
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.util.CourseMergeUtils.mergeCourses
@@ -19,14 +20,19 @@ import com.xingheyuzhuan.shiguangschedule.ui.schedule.util.formatToHHmm
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.util.getTodayLocalDate
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.util.startOfWeek
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.DateTimeUnit
@@ -38,10 +44,9 @@ import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import org.koin.core.annotation.KoinViewModel
-import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
-@OptIn(ExperimentalUuidApi::class, ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class)
 @KoinViewModel
 class WeeklyScheduleViewModel(
     private val appSettingsRepository: AppSettingsRepository,
@@ -50,8 +55,18 @@ class WeeklyScheduleViewModel(
     private val styleSettingsRepository: StyleSettingsRepository
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(WeeklyScheduleUiState())
-    val uiState: StateFlow<WeeklyScheduleUiState> = _uiState.asStateFlow()
+    private val _uiState: MutableStateFlow<WeeklyScheduleUiState> = MutableStateFlow(WeeklyScheduleUiState())
+
+    private val uiState: StateFlow<WeeklyScheduleUiState> = _uiState.asStateFlow()
+
+    private val _initialized = MutableStateFlow(false)
+
+    /** 页面对外状态：首次数据齐备后固定为 [ScheduleUiState.Ready]。 */
+    val scheduleUiState: StateFlow<ScheduleUiState> = _initialized
+        .flatMapLatest { ready -> if (ready) uiState else flowOf(null) }
+        .filterNotNull()
+        .map { ScheduleUiState.Ready(it) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, ScheduleUiState.Loading)
 
     private val _pagerMondayDate = MutableStateFlow(
         getTodayLocalDate().startOfWeek(DayOfWeek.MONDAY)
@@ -148,6 +163,11 @@ class WeeklyScheduleViewModel(
         }
     }.flatMapLatest { it }
 
+    private val readyMarkersFlow: Flow<Unit> = combine(
+        timeSlotsFlow.onEach { },
+        currentCoursesFlow.onEach { }
+    ) { _, _ -> }
+
     init {
         viewModelScope.launch {
             val configAndTimeFlow = combine(
@@ -210,7 +230,12 @@ class WeeklyScheduleViewModel(
                     floatingSourceWeek = previousState.floatingSourceWeek,
                     wallpaperPath = wallpaperPath
                 )
-            }.collect { _uiState.value = it }
+            }
+                .combine(readyMarkersFlow) { state, _ -> state }
+                .collect { state ->
+                    _uiState.value = state
+                    if (!_initialized.value) _initialized.value = true
+                }
         }
     }
 
