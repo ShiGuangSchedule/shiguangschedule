@@ -207,6 +207,23 @@
         },
         {
             "type": "sun.awt.shell.Win32ShellFolder2"
+        },
+        {
+            "type": "androidx.datastore.preferences.PreferencesProto$StringSet",
+            "fields": [
+                {
+                    "name": "strings_"
+                }
+            ]
+        },
+        {
+            "type": "kotlin.Any"
+        },
+        {
+            "type": "kotlin.Cloneable"
+        },
+        {
+            "type": "kotlin.collections.List"
         }
     ],
     "resources": [
