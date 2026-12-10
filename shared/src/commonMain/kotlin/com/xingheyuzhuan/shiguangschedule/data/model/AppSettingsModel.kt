@@ -6,12 +6,15 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.xingheyuzhuan.shiguangschedule.ui.theme.DefaultThemeColor
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.jetbrains.compose.resources.StringResource
 import shiguangschedule.shared.generated.resources.Res
+import shiguangschedule.shared.generated.resources.label_calendar_sync_target_caldav
+import shiguangschedule.shared.generated.resources.label_calendar_sync_target_local
 import shiguangschedule.shared.generated.resources.nav_course_schedule
 import shiguangschedule.shared.generated.resources.nav_today_schedule
 import shiguangschedule.shared.generated.resources.theme_dark
@@ -81,6 +84,16 @@ enum class AppThemeMode(val value: String, val labelRes: StringResource) {
     }
 }
 
+/** 日历自动同步目标服务。 */
+enum class CalendarSyncTarget(val value: String, val labelRes: StringResource) {
+    LOCAL_CALENDAR("local_calendar", Res.string.label_calendar_sync_target_local),
+    CALDAV("caldav", Res.string.label_calendar_sync_target_caldav);
+
+    companion object {
+        fun fromString(value: String?): CalendarSyncTarget? = entries.find { it.value == value }
+    }
+}
+
 /**
  * 应用全局设置业务模型（DataStore 专用）
  * 集中管理业务字段、存储键 (Keys) 以及默认值。
@@ -124,6 +137,9 @@ data class AppSettingsModel(
 
     /** 开发者功能总开关（默认关闭） */
     val developerModeEnabled: Boolean = false,
+
+    /** 日历自动同步启用的服务集合（空集表示关闭） */
+    val autoSyncCalendarTargets: Set<CalendarSyncTarget> = emptySet(),
 ) {
     /**
      * 将 DataStore 的 Key 定义在伴生对象中。
@@ -170,6 +186,8 @@ data class AppSettingsModel(
         val KEY_BACKGROUND_IMAGE_PATH_DARK = stringPreferencesKey("background_image_path_dark")
         /** 开发者模式总开关的存储键 */
         val KEY_DEVELOPER_MODE_ENABLED = booleanPreferencesKey("developer_mode_enabled")
+        /** 日历自动同步目标服务集合的存储键 */
+        val KEY_AUTO_SYNC_CALENDAR_TARGETS = stringSetPreferencesKey("auto_sync_calendar_targets")
 
         /**
          * 允许备份的 DataStore 键集合白名单。
@@ -216,6 +234,8 @@ data class AppSettingsModel(
                     dark = prefs[KEY_BACKGROUND_IMAGE_PATH_DARK] ?: d.backgroundImagePath.dark
                 ),
                 developerModeEnabled = prefs[KEY_DEVELOPER_MODE_ENABLED] ?: d.developerModeEnabled,
+                autoSyncCalendarTargets = (prefs[KEY_AUTO_SYNC_CALENDAR_TARGETS] ?: emptySet())
+                    .mapNotNull { CalendarSyncTarget.fromString(it) }.toSet(),
             )
         }
     }

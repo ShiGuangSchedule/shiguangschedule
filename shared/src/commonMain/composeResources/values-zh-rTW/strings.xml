@@ -684,4 +684,8 @@
     <string name="error_caldav_url_empty_config">CalDAV 伺服器位址為空，請填寫並儲存設定</string>
     <string name="error_caldav_upload_failed">行事曆「%1$s」上傳失敗：%2$s</string>
     <string name="desc_calendar_service_entry">行事曆相關工具與服務</string>
+    <string name="label_calendar_sync_target_local">本機行事曆帳號</string>
+    <string name="label_calendar_sync_target_caldav">CalDAV 帳號</string>
+    <string name="title_sync_service_settings">同步服務設定</string>
+    <string name="desc_sync_service_settings">選擇自動同步的目標服務</string>
 </resources>

@@ -3,7 +3,9 @@ package com.xingheyuzhuan.shiguangschedule.ui.settings.calendar
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.xingheyuzhuan.shiguangschedule.data.api.caldav.CalDavConfig
+import com.xingheyuzhuan.shiguangschedule.data.model.CalendarSyncTarget
 import com.xingheyuzhuan.shiguangschedule.data.repository.ApiConfigRepository
+import com.xingheyuzhuan.shiguangschedule.data.repository.AppSettingsRepository
 import com.xingheyuzhuan.shiguangschedule.tool.calendar.CalendarExportFacade
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,7 +30,8 @@ import shiguangschedule.shared.generated.resources.toast_unknown_error
 @KoinViewModel
 class CalendarServiceViewModel(
     private val calendarExportFacade: CalendarExportFacade,
-    private val apiConfigRepository: ApiConfigRepository
+    private val apiConfigRepository: ApiConfigRepository,
+    private val appSettingsRepository: AppSettingsRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CalendarServiceUiState())
@@ -38,6 +41,11 @@ class CalendarServiceViewModel(
     val events = _events.receiveAsFlow()
 
     init {
+        viewModelScope.launch {
+            appSettingsRepository.getAppSettings().collect { settings ->
+                _uiState.value = _uiState.value.copy(autoSyncTargets = settings.autoSyncCalendarTargets)
+            }
+        }
         viewModelScope.launch {
             apiConfigRepository.getCalDavConfig().collect { config ->
                 _uiState.value = _uiState.value.copy(
@@ -85,6 +93,18 @@ class CalendarServiceViewModel(
         _uiState.value = _uiState.value.copy(showCalDavConfigDialog = true)
     }
 
+    fun onSyncServiceSettingsClick() {
+        _uiState.value = _uiState.value.copy(showSyncServiceDialog = true)
+    }
+
+    fun onAutoSyncTargetChanged(target: CalendarSyncTarget, enabled: Boolean) {
+        viewModelScope.launch {
+            val current = appSettingsRepository.getAppSettingsOnce()
+            val updated = if (enabled) current.autoSyncCalendarTargets + target else current.autoSyncCalendarTargets - target
+            appSettingsRepository.insertOrUpdateAppSettings(current.copy(autoSyncCalendarTargets = updated))
+        }
+    }
+
     /** 用输入框当前值测试 CalDAV 连接（创建并删除验证合集），不保存配置。 */
     fun onTestCalDavConfig(url: String, username: String, password: String) {
         viewModelScope.launch {
@@ -122,7 +142,7 @@ class CalendarServiceViewModel(
     }
 
     fun dismissDialog() {
-        _uiState.value = _uiState.value.copy(showIcsExportDialog = false, showCalDavConfigDialog = false)
+        _uiState.value = _uiState.value.copy(showIcsExportDialog = false, showCalDavConfigDialog = false, showSyncServiceDialog = false)
     }
 
     fun onExportIcsTableSelected(tableId: String, alarmMinutes: Int?) {
@@ -152,6 +172,8 @@ data class CalendarServiceUiState(
     val isTestingCalDav: Boolean = false,
     val showIcsExportDialog: Boolean = false,
     val showCalDavConfigDialog: Boolean = false,
+    val showSyncServiceDialog: Boolean = false,
+    val autoSyncTargets: Set<CalendarSyncTarget> = emptySet(),
     val calDavUrl: String = "",
     val calDavUsername: String = "",
     val calDavPassword: String = ""

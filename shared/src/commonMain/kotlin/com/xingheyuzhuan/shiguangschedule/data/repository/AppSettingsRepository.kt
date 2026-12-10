@@ -145,6 +145,7 @@ class AppSettingsRepository(
             prefs[AppSettingsModel.KEY_BACKGROUND_IMAGE_PATH_LIGHT] = newSettings.backgroundImagePath.light
             prefs[AppSettingsModel.KEY_BACKGROUND_IMAGE_PATH_DARK] = newSettings.backgroundImagePath.dark
             prefs[AppSettingsModel.KEY_DEVELOPER_MODE_ENABLED] = newSettings.developerModeEnabled
+            prefs[AppSettingsModel.KEY_AUTO_SYNC_CALENDAR_TARGETS] = newSettings.autoSyncCalendarTargets.map { it.value }.toSet()
         }
     }
 

@@ -695,5 +695,9 @@
     <string name="error_caldav_url_empty">CalDAV 服务器地址为空</string>
     <string name="error_caldav_url_empty_config">CalDAV 服务器地址为空，请填写并保存配置</string>
     <string name="error_caldav_upload_failed">日历「%1$s」上传失败：%2$s</string>
+    <string name="label_calendar_sync_target_local">本地日历账户</string>
+    <string name="label_calendar_sync_target_caldav">CalDAV 账户</string>
+    <string name="title_sync_service_settings">同步服务设置</string>
+    <string name="desc_sync_service_settings">选择自动同步的目标服务</string>
 
 </resources>

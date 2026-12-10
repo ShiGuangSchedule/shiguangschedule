@@ -2,8 +2,10 @@
 
 package com.xingheyuzhuan.shiguangschedule.ui.settings.calendar
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,6 +47,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.xingheyuzhuan.shiguangschedule.data.di.AppStorage
+import com.xingheyuzhuan.shiguangschedule.data.model.CalendarSyncTarget
 import com.xingheyuzhuan.shiguangschedule.tool.FileManagerCallbacks
 import com.xingheyuzhuan.shiguangschedule.tool.calendar.CalendarExportFacade
 import com.xingheyuzhuan.shiguangschedule.tool.rememberFileManager
@@ -75,6 +79,7 @@ import shiguangschedule.shared.generated.resources.chevron_right_24px
 import shiguangschedule.shared.generated.resources.desc_caldav_sync
 import shiguangschedule.shared.generated.resources.desc_caldav_unconfigured
 import shiguangschedule.shared.generated.resources.desc_export_ics
+import shiguangschedule.shared.generated.resources.desc_sync_service_settings
 import shiguangschedule.shared.generated.resources.desc_write_local_calendar
 import shiguangschedule.shared.generated.resources.dialog_title_ics_export_settings
 import shiguangschedule.shared.generated.resources.dialog_title_select_export_table
@@ -92,6 +97,7 @@ import shiguangschedule.shared.generated.resources.section_calendar_tools
 import shiguangschedule.shared.generated.resources.section_sync
 import shiguangschedule.shared.generated.resources.snackbar_file_save_canceled
 import shiguangschedule.shared.generated.resources.title_calendar_service
+import shiguangschedule.shared.generated.resources.title_sync_service_settings
 import shiguangschedule.shared.generated.resources.visibility_24px
 import shiguangschedule.shared.generated.resources.visibility_off_24px
 import kotlin.time.Clock
@@ -203,6 +209,14 @@ fun CalendarServiceScreen(
             }
 
             SettingsGroupCard(title = stringResource(Res.string.section_sync)) {
+                item {
+                    SettingsRow(
+                        title = stringResource(Res.string.title_sync_service_settings),
+                        subtitle = stringResource(Res.string.desc_sync_service_settings),
+                        onClick = { viewModel.onSyncServiceSettingsClick() },
+                        trailing = { SettingsIcon(imageVector = vectorResource(Res.drawable.chevron_right_24px)) }
+                    )
+                }
                 if (CalendarExportFacade.isCalendarWriteSupported) {
                     item {
                         SettingsRow(
@@ -257,6 +271,14 @@ fun CalendarServiceScreen(
             onTest = { url, username, password ->
                 viewModel.onTestCalDavConfig(url, username, password)
             }
+        )
+    }
+
+    if (uiState.showSyncServiceDialog) {
+        SyncServiceSettingsDialog(
+            selected = uiState.autoSyncTargets,
+            onDismissRequest = viewModel::dismissDialog,
+            onTargetChanged = { target, enabled -> viewModel.onAutoSyncTargetChanged(target, enabled) }
         )
     }
 
@@ -449,3 +471,44 @@ private fun CalDavConfigDialog(
         }
     )
 }
+@Composable
+private fun SyncServiceSettingsDialog(
+    selected: Set<CalendarSyncTarget>,
+    onDismissRequest: () -> Unit,
+    onTargetChanged: (CalendarSyncTarget, Boolean) -> Unit
+) {
+    val targets = remember {
+        CalendarSyncTarget.entries.filter {
+            it != CalendarSyncTarget.LOCAL_CALENDAR || CalendarExportFacade.isCalendarWriteSupported
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        title = { Text(stringResource(Res.string.title_sync_service_settings)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                targets.forEach { target ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onTargetChanged(target, target !in selected) },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = target in selected,
+                            onCheckedChange = { checked -> onTargetChanged(target, checked) }
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(target.labelRes))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onDismissRequest) {
+                Text(stringResource(Res.string.action_confirm))
+            }
+        },
+    )
+}
+

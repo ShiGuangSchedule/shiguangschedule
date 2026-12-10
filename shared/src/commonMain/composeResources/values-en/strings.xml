@@ -684,4 +684,8 @@
     <string name="error_caldav_url_empty_config">CalDAV server address is empty, please configure and save</string>
     <string name="error_caldav_upload_failed">Calendar \"%1$s\" upload failed: %2$s</string>
     <string name="desc_calendar_service_entry">Calendar tools and services</string>
+    <string name="label_calendar_sync_target_local">Local Calendar Account</string>
+    <string name="label_calendar_sync_target_caldav">CalDAV Account</string>
+    <string name="title_sync_service_settings">Sync Service Settings</string>
+    <string name="desc_sync_service_settings">Choose services for automatic sync</string>
 </resources>
