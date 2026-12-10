@@ -58,18 +58,14 @@ import shiguangschedule.shared.generated.resources.arrow_back_24px
 import shiguangschedule.shared.generated.resources.chevron_right_24px
 import shiguangschedule.shared.generated.resources.desc_backup_restore
 import shiguangschedule.shared.generated.resources.desc_browser_extension_bridge
-import shiguangschedule.shared.generated.resources.desc_export_ics_with_alarm
 import shiguangschedule.shared.generated.resources.desc_export_json_with_config
 import shiguangschedule.shared.generated.resources.desc_import_json
 import shiguangschedule.shared.generated.resources.desc_school_import_quick
-import shiguangschedule.shared.generated.resources.desc_sync_to_system_calendar
 import shiguangschedule.shared.generated.resources.item_backup_restore
 import shiguangschedule.shared.generated.resources.item_browser_extension_bridge
 import shiguangschedule.shared.generated.resources.item_export_course_file
-import shiguangschedule.shared.generated.resources.item_export_ics_file
 import shiguangschedule.shared.generated.resources.item_import_course_file
 import shiguangschedule.shared.generated.resources.item_school_system_import
-import shiguangschedule.shared.generated.resources.item_sync_to_system_calendar
 import shiguangschedule.shared.generated.resources.section_file_conversion
 import shiguangschedule.shared.generated.resources.section_school_import
 import shiguangschedule.shared.generated.resources.section_sync
@@ -80,7 +76,8 @@ import kotlin.time.Clock
 
 /**
  * 课表导入导出与转换设置主界面。
- * 整合了跨平台文件导入导出、教务系统导入、系统日历同步等功能。
+ * 整合了跨平台文件导入导出、教务系统导入等功能；
+ * 日历账号写入与 ICS 导出已迁移至“日历服务”页面。
  */
 @Composable
 fun CourseTableConversionScreen(
@@ -155,20 +152,6 @@ fun CourseTableConversionScreen(
                     pendingShareFilePath = tempFilePath.toString()
                     fileManager.exportFile(fileName, bytes)
                 }
-                is ConversionEvent.LaunchExportIcsFileCreator -> {
-                    val timestamp = Clock.System.now().toEpochMilliseconds()
-                    val fileName = "shiguangschedule_$timestamp.ics"
-                    val bytes = event.icsContent.encodeToByteArray()
-                    val shareTempDir = appStorage.cacheDir / "share_temp"
-                    val tempFilePath = shareTempDir / fileName
-                    FileSystem.SYSTEM.createDirectories(shareTempDir)
-                    FileSystem.SYSTEM.write(tempFilePath) {
-                        write(bytes)
-                    }
-                    pendingShareFilePath = tempFilePath.toString()
-
-                    fileManager.exportFile(fileName, bytes)
-                }
                 is ConversionEvent.ShowMessage -> {
                     snackbarHostState.showSnackbar(event.message)
                 }
@@ -229,14 +212,6 @@ fun CourseTableConversionScreen(
                         trailing = { SettingsIcon(imageVector = vectorResource(Res.drawable.chevron_right_24px)) }
                     )
                 }
-                item {
-                    SettingsRow(
-                        title = stringResource(Res.string.item_export_ics_file),
-                        subtitle = stringResource(Res.string.desc_export_ics_with_alarm),
-                        onClick = { viewModel.onExportIcsClick() },
-                        trailing = { SettingsIcon(imageVector = vectorResource(Res.drawable.chevron_right_24px)) }
-                    )
-                }
             }
 
             SettingsGroupCard(title = stringResource(Res.string.section_school_import)) {
@@ -262,14 +237,6 @@ fun CourseTableConversionScreen(
             }
 
             SettingsGroupCard(title = stringResource(Res.string.section_sync)) {
-                item {
-                    SettingsRow(
-                        title = stringResource(Res.string.item_sync_to_system_calendar),
-                        subtitle = stringResource(Res.string.desc_sync_to_system_calendar),
-                        onClick = { viewModel.onSyncToCalendarClick() },
-                        trailing = { SettingsIcon(imageVector = vectorResource(Res.drawable.chevron_right_24px)) }
-                    )
-                }
                 item {
                     SettingsRow(
                         title = stringResource(Res.string.item_backup_restore),
@@ -299,7 +266,7 @@ fun CourseTableConversionScreen(
                 viewModel.onImportTableSelected(tableId)
             }
         },
-        onConfirmExport = { id, mins -> viewModel.onExportTableSelected(id, mins) }
+        onConfirmExport = { id -> viewModel.onExportTableSelected(id) }
     )
 
     shareFilePath?.let { path ->

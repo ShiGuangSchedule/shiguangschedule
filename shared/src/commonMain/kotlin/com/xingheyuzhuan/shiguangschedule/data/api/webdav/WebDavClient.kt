@@ -1,13 +1,18 @@
 package com.xingheyuzhuan.shiguangschedule.data.api.webdav
 
-import io.ktor.client.*
-import io.ktor.client.plugins.*
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.auth.Auth
 import io.ktor.client.plugins.auth.providers.BasicAuthCredentials
 import io.ktor.client.plugins.auth.providers.basic
-import io.ktor.client.request.*
-import io.ktor.client.statement.*
-import io.ktor.http.*
+import io.ktor.client.request.get
+import io.ktor.client.request.put
+import io.ktor.client.request.request
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsChannel
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.isSuccess
 import io.ktor.utils.io.readAvailable
 import okio.FileSystem
 import okio.Path
@@ -38,17 +43,32 @@ class WebDavClient(
         }
     }
 
-    private val normalizedBaseUrl: String
-        get() = if (config.baseUrl.endsWith("/")) config.baseUrl else "${config.baseUrl}/"
+    /** 规范化基地址：缺少协议头时按 https 补全，并保证以单个斜杠结尾。 */
+    private val normalizedBaseUrl: String by lazy {
+        val trimmed = config.baseUrl.trim().trimEnd('/')
+        if (trimmed.isEmpty()) return@lazy ""
+        val withScheme = when {
+            trimmed.startsWith("http://", ignoreCase = true) ||
+                trimmed.startsWith("https://", ignoreCase = true) -> trimmed
+            else -> "https://" + trimmed
+        }
+        "$withScheme/"
+    }
+
+    /** 规范化根目录：去掉首尾斜杠，非空时以单个斜杠结尾。 */
+    private val cleanRootPath: String by lazy {
+        val trimmed = config.rootPath.trim().trim('/')
+        if (trimmed.isEmpty()) "" else "$trimmed/"
+    }
 
     private fun buildFullUrl(relativePath: String): String {
-        val root = config.getCleanRootPath()
+        val root = cleanRootPath
         val relative = relativePath.trim('/')
         return "$normalizedBaseUrl$root$relative"
     }
 
     suspend fun ensureRootDirectoryExists(): Boolean {
-        val rootDir = config.getCleanRootPath().trim('/')
+        val rootDir = cleanRootPath.trim('/')
         return ensureRemoteDirChainExists(rootDir)
     }
 
@@ -84,7 +104,7 @@ class WebDavClient(
     suspend fun uploadFile(localPath: Path, remoteFileName: String): Boolean {
         if (!FileSystem.SYSTEM.exists(localPath)) return false
 
-        val rootPrefix = config.getCleanRootPath()
+        val rootPrefix = cleanRootPath
         val fileRelativeDir = remoteFileName.substringBeforeLast('/', "")
 
         val fullRelativeDirChain = if (fileRelativeDir.isEmpty()) {

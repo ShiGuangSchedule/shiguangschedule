@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.xingheyuzhuan.shiguangschedule.tool.FileManagerCallbacks
 import com.xingheyuzhuan.shiguangschedule.tool.rememberFileManager
@@ -60,9 +61,11 @@ import org.jetbrains.compose.resources.vectorResource
 import org.koin.compose.viewmodel.koinViewModel
 import shiguangschedule.shared.generated.resources.Res
 import shiguangschedule.shared.generated.resources.a11y_back
+import shiguangschedule.shared.generated.resources.account_circle_24px
 import shiguangschedule.shared.generated.resources.action_cancel
 import shiguangschedule.shared.generated.resources.action_confirm
-import shiguangschedule.shared.generated.resources.action_reset
+import shiguangschedule.shared.generated.resources.action_test_connection
+import shiguangschedule.shared.generated.resources.action_testing
 import shiguangschedule.shared.generated.resources.arrow_back_24px
 import shiguangschedule.shared.generated.resources.backup_target_local_zip
 import shiguangschedule.shared.generated.resources.backup_target_webdav
@@ -79,6 +82,7 @@ import shiguangschedule.shared.generated.resources.dialog_title_restore_source
 import shiguangschedule.shared.generated.resources.download_24px
 import shiguangschedule.shared.generated.resources.error_stream_open_failed
 import shiguangschedule.shared.generated.resources.error_webdav_unconfigured
+import shiguangschedule.shared.generated.resources.file_map_stack_24px
 import shiguangschedule.shared.generated.resources.item_backup_data
 import shiguangschedule.shared.generated.resources.item_backup_restore
 import shiguangschedule.shared.generated.resources.item_restore_data
@@ -86,14 +90,17 @@ import shiguangschedule.shared.generated.resources.item_webdav_config
 import shiguangschedule.shared.generated.resources.label_webdav_account
 import shiguangschedule.shared.generated.resources.label_webdav_path
 import shiguangschedule.shared.generated.resources.label_webdav_pwd_empty
-import shiguangschedule.shared.generated.resources.label_webdav_pwd_saved
 import shiguangschedule.shared.generated.resources.label_webdav_url
+import shiguangschedule.shared.generated.resources.link_24px
+import shiguangschedule.shared.generated.resources.lock_24px
 import shiguangschedule.shared.generated.resources.section_data_maintenance
 import shiguangschedule.shared.generated.resources.section_service_config
 import shiguangschedule.shared.generated.resources.title_loading
 import shiguangschedule.shared.generated.resources.toast_operation_failed
 import shiguangschedule.shared.generated.resources.toast_operation_success
 import shiguangschedule.shared.generated.resources.upload_24px
+import shiguangschedule.shared.generated.resources.visibility_24px
+import shiguangschedule.shared.generated.resources.visibility_off_24px
 import kotlin.time.Clock
 
 /**
@@ -249,13 +256,10 @@ fun BackupScreen(
             state = state,
             onDismiss = { showConfigDialog = false },
             onSave = { u, n, p, r ->
-                viewModel.testWebDavConnection(u, n, p, r)
+                viewModel.saveWebDavConfig(u, n, p, r)
                 showConfigDialog = false
             },
-            onDisconnect = {
-                viewModel.disconnectWebDav()
-                showConfigDialog = false
-            }
+            onTest = { u, n, p, r -> viewModel.testWebDavConnection(u, n, p, r) }
         )
     }
 
@@ -381,12 +385,13 @@ fun WebDavConfigDialog(
     state: BackupUiState,
     onDismiss: () -> Unit,
     onSave: (String, String, String, String) -> Unit,
-    onDisconnect: () -> Unit
+    onTest: (String, String, String, String) -> Unit
 ) {
     var inputUrl by remember { mutableStateOf(state.baseUrl) }
     var inputUsername by remember { mutableStateOf(state.username) }
-    var inputPassword by remember { mutableStateOf("") }
+    var inputPassword by remember { mutableStateOf(state.password) }
     var inputRootPath by remember { mutableStateOf(state.rootPath) }
+    var passwordVisible by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -394,13 +399,12 @@ fun WebDavConfigDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
-                    value = inputUrl,
-                    onValueChange = { inputUrl = it },
-                    label = { Text(stringResource(Res.string.label_webdav_url)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
+                    leadingIcon = {
+                        Icon(
+                            imageVector = vectorResource(Res.drawable.account_circle_24px),
+                            contentDescription = null
+                        )
+                    },
                     value = inputUsername,
                     onValueChange = { inputUsername = it },
                     label = { Text(stringResource(Res.string.label_webdav_account)) },
@@ -408,19 +412,50 @@ fun WebDavConfigDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
-                    value = inputPassword,
-                    onValueChange = { inputPassword = it },
-                    label = {
-                        Text(
-                            if (state.hasSavedPassword) stringResource(Res.string.label_webdav_pwd_saved)
-                            else stringResource(Res.string.label_webdav_pwd_empty)
+                    leadingIcon = {
+                        Icon(
+                            imageVector = vectorResource(Res.drawable.lock_24px),
+                            contentDescription = null
                         )
                     },
-                    visualTransformation = PasswordVisualTransformation(),
+                    value = inputPassword,
+                    onValueChange = { inputPassword = it },
+                    label = { Text(stringResource(Res.string.label_webdav_pwd_empty)) },
+                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                            Icon(
+                                imageVector = vectorResource(
+                                    if (passwordVisible) Res.drawable.visibility_off_24px
+                                    else Res.drawable.visibility_24px
+                                ),
+                                contentDescription = null
+                            )
+                        }
+                    },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
+                    leadingIcon = {
+                        Icon(
+                            imageVector = vectorResource(Res.drawable.link_24px),
+                            contentDescription = null
+                        )
+                    },
+                    value = inputUrl,
+                    onValueChange = { inputUrl = it },
+                    label = { Text(stringResource(Res.string.label_webdav_url)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    leadingIcon = {
+                        Icon(
+                            imageVector = vectorResource(Res.drawable.file_map_stack_24px),
+                            contentDescription = null
+                        )
+                    },
                     value = inputRootPath,
                     onValueChange = { inputRootPath = it },
                     label = { Text(stringResource(Res.string.label_webdav_path)) },
@@ -431,7 +466,7 @@ fun WebDavConfigDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            Button(
                 onClick = { onSave(inputUrl, inputUsername, inputPassword, inputRootPath) },
                 enabled = !state.isTesting
             ) {
@@ -442,14 +477,11 @@ fun WebDavConfigDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = {
-                onDisconnect()
-                onDismiss()
-            }) {
-                Text(
-                    text = stringResource(Res.string.action_reset),
-                    color = MaterialTheme.colorScheme.error
-                )
+            TextButton(
+                onClick = { onTest(inputUrl, inputUsername, inputPassword, inputRootPath) },
+                enabled = !state.isTesting
+            ) {
+                Text(stringResource(if (state.isTesting) Res.string.action_testing else Res.string.action_test_connection))
             }
         }
     )

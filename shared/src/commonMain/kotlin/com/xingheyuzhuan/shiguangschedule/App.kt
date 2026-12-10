@@ -41,6 +41,7 @@ import com.xingheyuzhuan.shiguangschedule.ui.settings.additional.LanguageSetting
 import com.xingheyuzhuan.shiguangschedule.ui.settings.additional.MoreOptionsScreen
 import com.xingheyuzhuan.shiguangschedule.ui.settings.additional.OpenSourceLicensesScreen
 import com.xingheyuzhuan.shiguangschedule.ui.settings.backup.BackupScreen
+import com.xingheyuzhuan.shiguangschedule.ui.settings.calendar.CalendarServiceScreen
 import com.xingheyuzhuan.shiguangschedule.ui.settings.contribution.ContributionScreen
 import com.xingheyuzhuan.shiguangschedule.ui.settings.conversion.CourseTableConversionScreen
 import com.xingheyuzhuan.shiguangschedule.ui.settings.course.AddEditCourseScreen
@@ -250,6 +251,7 @@ fun EntryProviderScope<Destination>.commonEntryBuilder(
     entry<Destination.LanguageSettings> { LanguageSettingScreen(onBack) }
     entry<Destination.WidgetStyleSettings> { WidgetStyleSettingsScreen(onBack) }
     entry<Destination.HolidayManagement> { HolidayManagementScreen(onBack = onBack) }
+    entry<Destination.CalendarService> { CalendarServiceScreen(onBack = onBack) }
 
     entry<Destination.TimeScheduleManagement> {
         TimeScheduleManagementScreen(

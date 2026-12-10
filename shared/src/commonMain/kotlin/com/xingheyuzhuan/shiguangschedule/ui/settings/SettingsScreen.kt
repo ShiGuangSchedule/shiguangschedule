@@ -66,6 +66,7 @@ import shiguangschedule.shared.generated.resources.chevron_right_24px
 import shiguangschedule.shared.generated.resources.date_format_year_month_day
 import shiguangschedule.shared.generated.resources.day_of_week_monday
 import shiguangschedule.shared.generated.resources.day_of_week_sunday
+import shiguangschedule.shared.generated.resources.desc_calendar_service_entry
 import shiguangschedule.shared.generated.resources.desc_course_conversion
 import shiguangschedule.shared.generated.resources.desc_course_management
 import shiguangschedule.shared.generated.resources.desc_current_week_manual
@@ -101,6 +102,7 @@ import shiguangschedule.shared.generated.resources.status_current_week_format
 import shiguangschedule.shared.generated.resources.status_not_set
 import shiguangschedule.shared.generated.resources.status_set_start_date_first
 import shiguangschedule.shared.generated.resources.status_total_weeks_format
+import shiguangschedule.shared.generated.resources.title_calendar_service
 import shiguangschedule.shared.generated.resources.title_course_notification_settings
 import shiguangschedule.shared.generated.resources.title_manage_course_tables
 import shiguangschedule.shared.generated.resources.title_schedule_management
@@ -464,6 +466,16 @@ private fun AdvancedSettingsSection(
                 title = stringResource(Res.string.item_course_conversion),
                 subtitle = stringResource(Res.string.desc_course_conversion),
                 onClick = { onNavigate(Destination.CourseTableConversion) },
+                trailing = {
+                    SettingsIcon(imageVector = vectorResource(Res.drawable.chevron_right_24px))
+                }
+            )
+        }
+        item {
+            SettingsRow(
+                title = stringResource(Res.string.title_calendar_service),
+                subtitle = stringResource(Res.string.desc_calendar_service_entry),
+                onClick = { onNavigate(Destination.CalendarService) },
                 trailing = {
                     SettingsIcon(imageVector = vectorResource(Res.drawable.chevron_right_24px))
                 }

@@ -670,4 +670,30 @@
     <string name="tray_auto_launch">开机自启动</string>
     <string name="tray_auto_launch_disabled">自启动被禁用，点击设置</string>
 
+    <!-- 日历服务页面 -->
+    <string name="title_calendar_service">日历服务</string>
+    <string name="desc_calendar_service_entry">日历相关工具与服务</string>
+    <string name="section_calendar_tools">工具</string>
+    <string name="item_export_ics">导出 ICS 文件</string>
+    <string name="desc_export_ics">导出ics文件,点击生成指定提醒时间参数的文件</string>
+    <string name="item_write_local_calendar">写入本地日历账号</string>
+    <string name="desc_write_local_calendar">将当前课表写入系统日历账号</string>
+    <string name="item_caldav_sync">CalDAV 同步</string>
+    <string name="desc_caldav_sync">将当前课表上传到 CalDAV 服务器</string>
+    <string name="item_caldav_config">CalDAV 配置</string>
+    <string name="desc_caldav_unconfigured">未配置 CalDAV 服务器</string>
+    <string name="label_caldav_password">密码</string>
+    <string name="action_test_connection">测试连接</string>
+    <string name="action_testing">测试中...</string>
+    <string name="toast_caldav_sync_success">CalDAV 同步成功</string>
+    <string name="toast_caldav_sync_failed">CalDAV 同步失败：%1$s</string>
+    <string name="toast_caldav_test_success">CalDAV 连接测试成功</string>
+    <string name="toast_caldav_test_failed">CalDAV 连接测试失败：%1$s</string>
+    <string name="toast_caldav_config_saved">CalDAV 配置已保存</string>
+    <string name="toast_save_failed">保存失败：%1$s</string>
+    <string name="toast_unknown_error">未知错误</string>
+    <string name="error_caldav_url_empty">CalDAV 服务器地址为空</string>
+    <string name="error_caldav_url_empty_config">CalDAV 服务器地址为空，请填写并保存配置</string>
+    <string name="error_caldav_upload_failed">日历「%1$s」上传失败：%2$s</string>
+
 </resources>
