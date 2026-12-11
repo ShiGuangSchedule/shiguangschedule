@@ -38,6 +38,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.window.WindowPlacement
+import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
 import com.xingheyuzhuan.shiguangschedule.component.DesktopToastHost
 import com.xingheyuzhuan.shiguangschedule.component.DesktopTray
@@ -76,6 +78,8 @@ import shiguangschedule.shared.generated.resources.Res
 import shiguangschedule.shared.generated.resources.app_name
 import shiguangschedule.shared.generated.resources.build_24px
 import shiguangschedule.shared.generated.resources.ic_launcher_foreground
+import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.PrintStream
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -114,10 +118,55 @@ fun main(args: Array<String>) {
         var fatalError by remember { mutableStateOf<String?>(null) }
         var showMainWindow by remember { mutableStateOf(!startedAtLogin) }
 
+        val desktopAppStorage = GlobalContext.get().get<AppStorage>()
+        val windowStateFile = windowStateFile(desktopAppStorage)
+        val savedWindowState = SavedWindowState.fromFile(windowStateFile)
         val mainWindowState = rememberWindowState(
-            width = 1000.dp,
-            height = 700.dp
+            width = savedWindowState?.width?.dp ?: 1000.dp,
+            height = savedWindowState?.height?.dp ?: 700.dp,
+            position = savedWindowState?.position ?: WindowPosition.Aligned(Alignment.Center),
+            placement = WindowPlacement.Floating
         )
+
+        var lastFloating by remember {
+            mutableStateOf(
+                savedWindowState?.copy(placement = WindowPlacement.Floating)
+                    ?: SavedWindowState(1000f, 700f, 0f, 0f, WindowPlacement.Floating)
+            )
+        }
+        LaunchedEffect(
+            mainWindowState.size,
+            mainWindowState.position,
+            mainWindowState.placement
+        ) {
+            val placement = mainWindowState.placement
+            if (placement == WindowPlacement.Floating) {
+                val pos = mainWindowState.position
+                if (pos is WindowPosition.Absolute) {
+                    lastFloating = SavedWindowState(
+                        width = mainWindowState.size.width.value,
+                        height = mainWindowState.size.height.value,
+                        x = pos.x.value,
+                        y = pos.y.value,
+                        placement = WindowPlacement.Floating
+                    )
+                }
+            }
+            val toSave = if (placement == WindowPlacement.Floating) {
+                lastFloating
+            } else {
+                lastFloating.copy(placement = placement)
+            }
+            toSave.saveTo(windowStateFile)
+        }
+
+        LaunchedEffect(Unit) {
+            val target = savedWindowState?.placement
+            if (target == WindowPlacement.Maximized || target == WindowPlacement.Fullscreen) {
+                delay(100.milliseconds)
+                mainWindowState.placement = target
+            }
+        }
 
         LaunchedEffect(Unit) {
             if (showMainWindow && isPlatformSupported(TargetPlatform.MACOS)) {
@@ -158,132 +207,139 @@ fun main(args: Array<String>) {
 
         DesktopTray()
 
-        if (showMainWindow) {
-            // 主窗口
-            DecoratedWindow(
-                onCloseRequest = {
-                    showMainWindow = false
-                },
-                state = mainWindowState,
-                title = stringResource(Res.string.app_name),
-                icon = painterResource(Res.drawable.ic_launcher_foreground)
-            ) {
-                DesktopWindowThemeWrapper {
-                    val isDark = rememberSystemDark()
+        DecoratedWindow(
+            visible = showMainWindow,
+            onCloseRequest = {
+                showMainWindow = false
+                mainWindowState.isMinimized = true
+            },
+            state = mainWindowState,
+            title = stringResource(Res.string.app_name),
+            icon = painterResource(Res.drawable.ic_launcher_foreground)
+        ) {
+            LaunchedEffect(showMainWindow) {
+                if (showMainWindow) {
+                    delay(100.milliseconds)
+                    nucleusWindow.toFront()
+                    nucleusWindow.requestFocus()
+                }
+            }
 
-                    WindowAppearance(
-                        if (isDark) WindowAppearanceMode.Dark else WindowAppearanceMode.Light
-                    )
+            DesktopWindowThemeWrapper {
+                val isDark = rememberSystemDark()
 
-                    WindowBackground(Color.Transparent)
+                WindowAppearance(
+                    if (isDark) WindowAppearanceMode.Dark else WindowAppearanceMode.Light
+                )
 
-                    WindowScaffold(
-                        titleBar = {
-                            val insets = LocalWindowChromeInsets.current
-                            val titleBarBg = MaterialTheme.colorScheme.surfaceContainer
+                WindowBackground(Color.Transparent)
 
-                            val viewModel: SettingsViewModel = koinViewModel()
-                            val state by viewModel.uiState.collectAsState()
-                            val isDevMode = state.appSettings.developerModeEnabled
+                WindowScaffold(
+                    titleBar = {
+                        val insets = LocalWindowChromeInsets.current
+                        val titleBarBg = MaterialTheme.colorScheme.surfaceContainer
 
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(48.dp)
-                                    .background(titleBarBg)
-                                    .windowDragArea(),
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .align(Alignment.CenterStart)
-                                        .padding(insets.controlsInsets)
-                                        .padding(start = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Box(modifier = Modifier.size(24.dp)) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .clip(RoundedCornerShape(6.dp)),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Image(
-                                                painter = painterResource(Res.drawable.ic_launcher_foreground),
-                                                contentDescription = null,
-                                                modifier = Modifier.fillMaxSize(),
-                                                contentScale = ContentScale.Fit
-                                            )
-                                        }
-                                        if (isDevMode) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .align(Alignment.TopEnd)
-                                                    .offset(x = 3.dp, y = (-3).dp)
-                                                    .size(14.dp)
-                                                    .clip(CircleShape)
-                                                    .background(MaterialTheme.colorScheme.primary),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(
-                                                    imageVector = vectorResource(Res.drawable.build_24px),
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.onPrimary,
-                                                    modifier = Modifier.size(10.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = stringResource(Res.string.app_name),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        style = MaterialTheme.typography.titleSmall
-                                    )
-                                }
+                        val viewModel: SettingsViewModel = koinViewModel()
+                        val state by viewModel.uiState.collectAsState()
+                        val isDevMode = state.appSettings.developerModeEnabled
 
-                                WindowControls(
-                                    modifier = Modifier.align(Alignment.CenterEnd)
-                                )
-                            }
-                        }
-                    ) { contentPadding ->
                         Box(
                             modifier = Modifier
-                                .fillMaxSize()
-                                .padding(contentPadding)
-                                .dragAndDropTarget(
-                                    shouldStartDragAndDrop = { true },
-                                    target = fileDropState.target
-                                )
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .background(titleBarBg)
+                                .windowDragArea(),
                         ) {
-                            if (fatalError != null) {
-                                SelectionContainer(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(16.dp)
-                                ) {
-                                    Text(
-                                        text = "应用运行遇到严重错误:\n\n$fatalError",
-                                        modifier = Modifier.verticalScroll(rememberScrollState())
-                                    )
+                            Row(
+                                modifier = Modifier
+                                    .align(Alignment.CenterStart)
+                                    .padding(insets.controlsInsets)
+                                    .padding(start = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(modifier = Modifier.size(24.dp)) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clip(RoundedCornerShape(6.dp)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Image(
+                                            painter = painterResource(Res.drawable.ic_launcher_foreground),
+                                            contentDescription = null,
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentScale = ContentScale.Fit
+                                        )
+                                    }
+                                    if (isDevMode) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .offset(x = 3.dp, y = (-3).dp)
+                                                .size(14.dp)
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.primary),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = vectorResource(Res.drawable.build_24px),
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onPrimary,
+                                                modifier = Modifier.size(10.dp)
+                                            )
+                                        }
+                                    }
                                 }
-                            } else {
-                                App()
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(Res.string.app_name),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    style = MaterialTheme.typography.titleSmall
+                                )
                             }
-                        }
 
-                        Popup(
-                            alignment = Alignment.BottomEnd,
-                            offset = IntOffset(-24, -24),
-                            properties = PopupProperties(
-                                focusable = false,
-                                dismissOnBackPress = false,
-                                dismissOnClickOutside = false,
-                                clippingEnabled = false
+                            WindowControls(
+                                modifier = Modifier.align(Alignment.CenterEnd)
                             )
-                        ) {
-                            DesktopToastHost()
                         }
+                    },
+                ) { contentPadding ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(contentPadding)
+                            .dragAndDropTarget(
+                                shouldStartDragAndDrop = { true },
+                                target = fileDropState.target
+                            )
+                    ) {
+                        if (fatalError != null) {
+                            SelectionContainer(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(16.dp)
+                            ) {
+                                Text(
+                                    text = "应用运行遇到严重错误:\n\n$fatalError",
+                                    modifier = Modifier.verticalScroll(rememberScrollState())
+                                )
+                            }
+                        } else {
+                            App()
+                        }
+                    }
+
+                    Popup(
+                        alignment = Alignment.BottomEnd,
+                        offset = IntOffset(-24, -24),
+                        properties = PopupProperties(
+                            focusable = false,
+                            dismissOnBackPress = false,
+                            dismissOnClickOutside = false,
+                            clippingEnabled = false
+                        )
+                    ) {
+                        DesktopToastHost()
                     }
                 }
             }
@@ -313,11 +369,53 @@ fun DesktopWindowThemeWrapper(content: @Composable () -> Unit) {
     }
 }
 
+private data class SavedWindowState(
+    val width: Float,
+    val height: Float,
+    val x: Float,
+    val y: Float,
+    val placement: WindowPlacement = WindowPlacement.Floating
+) {
+    val position: WindowPosition
+        get() = WindowPosition.Absolute(x.dp, y.dp)
+
+    companion object {
+        fun fromFile(file: File): SavedWindowState? = try {
+            if (file.exists()) {
+                val parts = file.readText().trim().split(",")
+                if (parts.size == 5 && parts[0].toFloat() > 0 && parts[1].toFloat() > 0) {
+                    SavedWindowState(
+                        width = parts[0].toFloat(),
+                        height = parts[1].toFloat(),
+                        x = parts[2].toFloat(),
+                        y = parts[3].toFloat(),
+                        placement = runCatching { WindowPlacement.valueOf(parts[4]) }
+                            .getOrDefault(WindowPlacement.Floating)
+                    )
+                } else null
+            } else null
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    fun saveTo(file: File) {
+        try {
+            file.writeText("$width,$height,$x,$y,${placement.name}")
+        } catch (e: Exception) {
+            // ignore
+        }
+    }
+}
+
+private fun windowStateFile(appStorage: AppStorage): File =
+    File(appStorage.cacheDir.toString(), "window-state.txt")
+
 private fun setupLogging() {
     try {
         val appStorage = GlobalContext.get().get<AppStorage>()
-        val logDir = java.io.File(appStorage.cacheDir.toString()).apply { mkdirs() }
-        val logFile = java.io.File(logDir, "shiguangschedule-runtime.log").absolutePath
+        val logDir = File(appStorage.cacheDir.toString()).apply { mkdirs() }
+        val logFile = File(logDir, "shiguangschedule-runtime.log").absolutePath
 
         val fileHandler = FileHandler(logFile, 5 * 1024 * 1024, 10, true).apply {
             formatter = SimpleFormatter()
@@ -340,7 +438,7 @@ private fun setupLogging() {
 private class LoggerOutputStream(
     private val logger: Logger,
     private val level: Level
-) : java.io.ByteArrayOutputStream() {
+) : ByteArrayOutputStream() {
 
     // 单字节写入：检测换行，遇到换行就 flush
     override fun write(b: Int) {
