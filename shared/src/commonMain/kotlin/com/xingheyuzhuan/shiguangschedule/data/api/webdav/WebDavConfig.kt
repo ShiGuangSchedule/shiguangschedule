@@ -20,19 +20,22 @@ data class WebDavConfig(
         val ENCRYPTED_PASSWORD = stringPreferencesKey("webdav_encrypted_pwd")
         val CRYPTO_IV = stringPreferencesKey("webdav_crypto_iv")
 
-        /** 从 Preferences 还原配置；缺项或解密失败表示未配置。 */
-        fun fromPreferences(prefs: Preferences, crypto: SecureCrypto): WebDavConfig? {
-            val baseUrl = prefs[BASE_URL]
-            val username = prefs[USERNAME]
+        /**
+         * 从 DataStore 偏好设置还原 WebDAV 配置。
+         * 密码以加密形式存储，解密后填入；缺失或解密失败时对应字段为空字符串，
+         * 云端路径缺失时取默认路径。
+         */
+        fun fromPreferences(prefs: Preferences, crypto: SecureCrypto): WebDavConfig {
             val encrypted = prefs[ENCRYPTED_PASSWORD]
             val iv = prefs[CRYPTO_IV]
-            if (baseUrl.isNullOrBlank() || username.isNullOrBlank() ||
-                encrypted.isNullOrBlank() || iv.isNullOrBlank()
-            ) return null
-            val password = crypto.decrypt(encrypted, iv) ?: return null
+            val password = if (!encrypted.isNullOrBlank() && !iv.isNullOrBlank()) {
+                crypto.decrypt(encrypted, iv) ?: ""
+            } else {
+                ""
+            }
             return WebDavConfig(
-                baseUrl = baseUrl,
-                username = username,
+                baseUrl = prefs[BASE_URL] ?: "",
+                username = prefs[USERNAME] ?: "",
                 password = password,
                 rootPath = prefs[ROOT_PATH] ?: DEFAULT_ROOT_PATH,
             )

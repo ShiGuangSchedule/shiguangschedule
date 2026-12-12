@@ -137,8 +137,11 @@ fun main(args: Array<String>) {
         LaunchedEffect(
             mainWindowState.size,
             mainWindowState.position,
-            mainWindowState.placement
+            mainWindowState.placement,
+            mainWindowState.isMinimized
         ) {
+            if (mainWindowState.isMinimized) return@LaunchedEffect
+
             val placement = mainWindowState.placement
             if (placement == WindowPlacement.Floating) {
                 val pos = mainWindowState.position
@@ -384,14 +387,20 @@ private data class SavedWindowState(
             if (file.exists()) {
                 val parts = file.readText().trim().split(",")
                 if (parts.size == 5 && parts[0].toFloat() > 0 && parts[1].toFloat() > 0) {
-                    SavedWindowState(
-                        width = parts[0].toFloat(),
-                        height = parts[1].toFloat(),
-                        x = parts[2].toFloat(),
-                        y = parts[3].toFloat(),
-                        placement = runCatching { WindowPlacement.valueOf(parts[4]) }
-                            .getOrDefault(WindowPlacement.Floating)
-                    )
+                    val x = parts[2].toFloat()
+                    val y = parts[3].toFloat()
+                    if (x < 0f || y < 0f || x > 32767f || y > 32767f) {
+                        null
+                    } else {
+                        SavedWindowState(
+                            width = parts[0].toFloat(),
+                            height = parts[1].toFloat(),
+                            x = x,
+                            y = y,
+                            placement = runCatching { WindowPlacement.valueOf(parts[4]) }
+                                .getOrDefault(WindowPlacement.Floating)
+                        )
+                    }
                 } else null
             } else null
         } catch (e: Exception) {

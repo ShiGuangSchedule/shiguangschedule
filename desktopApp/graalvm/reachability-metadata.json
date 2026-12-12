@@ -224,6 +224,74 @@
         },
         {
             "type": "kotlin.collections.List"
+        },
+        {
+            "type": "com.sun.crypto.provider.HKDFKeyDerivation$HKDFSHA384",
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        "javax.crypto.KDFParameters"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "com.sun.crypto.provider.HmacCore$HmacSHA384",
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "kotlin.Boolean"
+        },
+        {
+            "type": "kotlin.Function2"
+        },
+        {
+            "type": "kotlin.Function3"
+        },
+        {
+            "type": "kotlin.Int"
+        },
+        {
+            "type": "kotlin.Long"
+        },
+        {
+            "type": "kotlin.Throwable"
+        },
+        {
+            "type": "kotlin.collections.Map"
+        },
+        {
+            "type": "okhttp3.internal.connection.RealCall"
+        },
+        {
+            "type": "sun.net.www.protocol.http.Handler",
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "sun.security.rsa.RSASignature$SHA384withRSA",
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        
+                    ]
+                }
+            ]
         }
     ],
     "resources": [

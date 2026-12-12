@@ -92,10 +92,10 @@ class BackupViewModel(
             apiConfigRepository.webDavConfigFlow.collectLatest { config ->
                 _uiState.update { state ->
                     state.copy(
-                        baseUrl = config?.baseUrl ?: "",
-                        username = config?.username ?: "",
-                        rootPath = config?.rootPath ?: "ShiguangSchedule",
-                        password = config?.password ?: "",
+                        baseUrl = config.baseUrl,
+                        username = config.username,
+                        rootPath = config.rootPath,
+                        password = config.password,
                     )
                 }
             }

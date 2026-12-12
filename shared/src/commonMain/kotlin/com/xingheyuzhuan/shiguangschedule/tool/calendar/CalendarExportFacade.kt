@@ -5,7 +5,6 @@ import com.xingheyuzhuan.shiguangschedule.data.repository.ApiConfigRepository
 import com.xingheyuzhuan.shiguangschedule.data.repository.AppSettingsRepository
 import com.xingheyuzhuan.shiguangschedule.data.repository.CourseTableRepository
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.firstOrNull
 import org.jetbrains.compose.resources.getString
 import org.koin.core.annotation.Single
 import org.koin.mp.KoinPlatform
@@ -34,8 +33,7 @@ class CalendarExportFacade(
     }
 
     suspend fun uploadToCalDav(tableIds: List<String>): Result<Unit> = runCatching {
-        val config = apiConfigRepository.getCalDavConfig().firstOrNull()
-            ?: throw IllegalStateException("CalDAV not configured")
+        val config = apiConfigRepository.getCalDavConfig().first()
         if (config.url.isBlank()) throw IllegalStateException(getString(Res.string.error_caldav_url_empty_config))
         val writer = CalDavCalendarWriter(config)
 

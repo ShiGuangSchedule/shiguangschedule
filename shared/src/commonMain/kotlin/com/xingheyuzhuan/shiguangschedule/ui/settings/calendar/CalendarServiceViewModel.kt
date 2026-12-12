@@ -49,9 +49,9 @@ class CalendarServiceViewModel(
         viewModelScope.launch {
             apiConfigRepository.getCalDavConfig().collect { config ->
                 _uiState.value = _uiState.value.copy(
-                    calDavUrl = config?.url ?: "",
-                    calDavUsername = config?.username ?: "",
-                    calDavPassword = config?.password ?: ""
+                    calDavUrl = config.url,
+                    calDavUsername = config.username,
+                    calDavPassword = config.password
                 )
             }
         }

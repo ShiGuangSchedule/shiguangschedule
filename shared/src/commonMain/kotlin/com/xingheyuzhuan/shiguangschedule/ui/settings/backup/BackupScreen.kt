@@ -407,7 +407,7 @@ fun WebDavConfigDialog(
                     },
                     value = inputUsername,
                     onValueChange = { inputUsername = it },
-                    label = { Text(stringResource(Res.string.label_webdav_account)) },
+                    label = { Text(stringResource(Res.string.label_webdav_account) + " *") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -445,7 +445,7 @@ fun WebDavConfigDialog(
                     },
                     value = inputUrl,
                     onValueChange = { inputUrl = it },
-                    label = { Text(stringResource(Res.string.label_webdav_url)) },
+                    label = { Text(stringResource(Res.string.label_webdav_url) + " *") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -468,7 +468,7 @@ fun WebDavConfigDialog(
         confirmButton = {
             Button(
                 onClick = { onSave(inputUrl, inputUsername, inputPassword, inputRootPath) },
-                enabled = !state.isTesting
+                enabled = !state.isTesting && inputUrl.isNotBlank() && inputUsername.isNotBlank()
             ) {
                 Text(
                     if (state.isTesting) stringResource(Res.string.title_loading)
@@ -479,7 +479,7 @@ fun WebDavConfigDialog(
         dismissButton = {
             TextButton(
                 onClick = { onTest(inputUrl, inputUsername, inputPassword, inputRootPath) },
-                enabled = !state.isTesting
+                enabled = !state.isTesting && inputUrl.isNotBlank() && inputUsername.isNotBlank()
             ) {
                 Text(stringResource(if (state.isTesting) Res.string.action_testing else Res.string.action_test_connection))
             }

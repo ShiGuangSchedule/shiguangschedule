@@ -418,7 +418,7 @@ private fun CalDavConfigDialog(
                     },
                     value = inputUsername,
                     onValueChange = { inputUsername = it },
-                    label = { Text(stringResource(Res.string.label_webdav_account)) },
+                    label = { Text(stringResource(Res.string.label_webdav_account) + " *") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -450,21 +450,24 @@ private fun CalDavConfigDialog(
                     },
                     value = inputUrl,
                     onValueChange = { inputUrl = it },
-                    label = { Text(stringResource(Res.string.label_webdav_url)) },
+                    label = { Text(stringResource(Res.string.label_webdav_url) + " *") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
         },
         confirmButton = {
-            Button(onClick = { onSave(inputUrl, inputUsername, inputPassword) }) {
+            Button(
+                onClick = { onSave(inputUrl, inputUsername, inputPassword) },
+                enabled = !isTesting && inputUrl.isNotBlank() && inputUsername.isNotBlank()
+            ) {
                 Text(stringResource(Res.string.action_confirm))
             }
         },
         dismissButton = {
             TextButton(
                 onClick = { onTest(inputUrl, inputUsername, inputPassword) },
-                enabled = !isTesting
+                enabled = !isTesting && inputUrl.isNotBlank() && inputUsername.isNotBlank()
             ) {
                 Text(stringResource(if (isTesting) Res.string.action_testing else Res.string.action_test_connection))
             }

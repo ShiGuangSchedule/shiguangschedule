@@ -8,7 +8,7 @@ import com.xingheyuzhuan.shiguangschedule.data.api.webdav.WebDavClient
 import com.xingheyuzhuan.shiguangschedule.data.api.webdav.WebDavConfig
 import com.xingheyuzhuan.shiguangschedule.tool.SecureCrypto
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import org.koin.core.annotation.Named
 import org.koin.core.annotation.Single
@@ -21,19 +21,24 @@ class ApiConfigRepository(
 ) {
     // WebDAV 备份配置
 
-    val webDavConfigFlow: Flow<WebDavConfig?> = dataStore.data.map { prefs ->
+    val webDavConfigFlow: Flow<WebDavConfig> = dataStore.data.map { prefs ->
         WebDavConfig.fromPreferences(prefs, secureCrypto)
     }
 
     /** 更新 WebDAV 配置：将对象解构并原子化地写入 DataStore。 */
     suspend fun saveWebDavConfig(config: WebDavConfig) {
         dataStore.edit { prefs ->
-            val encrypted = secureCrypto.encrypt(config.password) ?: return@edit
             prefs[WebDavConfig.BASE_URL] = config.baseUrl.trim()
             prefs[WebDavConfig.USERNAME] = config.username.trim()
             prefs[WebDavConfig.ROOT_PATH] = config.rootPath.trim()
-            prefs[WebDavConfig.ENCRYPTED_PASSWORD] = encrypted.encryptedData
-            prefs[WebDavConfig.CRYPTO_IV] = encrypted.iv
+            val encrypted = secureCrypto.encrypt(config.password)
+            if (encrypted != null) {
+                prefs[WebDavConfig.ENCRYPTED_PASSWORD] = encrypted.encryptedData
+                prefs[WebDavConfig.CRYPTO_IV] = encrypted.iv
+            } else {
+                prefs.remove(WebDavConfig.ENCRYPTED_PASSWORD)
+                prefs.remove(WebDavConfig.CRYPTO_IV)
+            }
         }
     }
 
@@ -42,25 +47,35 @@ class ApiConfigRepository(
         saveWebDavConfig(WebDavConfig())
     }
 
+    /**
+     * 创建 WebDAV 客户端。未传入配置时使用本地保存的配置。
+     * 服务器地址为空时返回 null，表示连接信息不完整。
+     */
     suspend fun createWebDavClient(explicitConfig: WebDavConfig? = null): WebDavClient? {
-        val config = explicitConfig ?: webDavConfigFlow.firstOrNull() ?: return null
+        val config = explicitConfig ?: webDavConfigFlow.first()
+        if (config.baseUrl.isBlank()) return null
         return WebDavClient(config = config)
     }
 
     // CalDAV 日历同步配置
 
-    fun getCalDavConfig(): Flow<CalDavConfig?> = dataStore.data.map { prefs ->
+    fun getCalDavConfig(): Flow<CalDavConfig> = dataStore.data.map { prefs ->
         CalDavConfig.fromPreferences(prefs, secureCrypto)
     }
 
     /** 更新 CalDAV 配置：将对象解构并原子化地写入 DataStore。 */
     suspend fun saveCalDavConfig(config: CalDavConfig) {
         dataStore.edit { prefs ->
-            val encrypted = secureCrypto.encrypt(config.password) ?: return@edit
             prefs[CalDavConfig.URL] = config.url.trim()
             prefs[CalDavConfig.USERNAME] = config.username.trim()
-            prefs[CalDavConfig.ENCRYPTED_PASSWORD] = encrypted.encryptedData
-            prefs[CalDavConfig.CRYPTO_IV] = encrypted.iv
+            val encrypted = secureCrypto.encrypt(config.password)
+            if (encrypted != null) {
+                prefs[CalDavConfig.ENCRYPTED_PASSWORD] = encrypted.encryptedData
+                prefs[CalDavConfig.CRYPTO_IV] = encrypted.iv
+            } else {
+                prefs.remove(CalDavConfig.ENCRYPTED_PASSWORD)
+                prefs.remove(CalDavConfig.CRYPTO_IV)
+            }
         }
     }
 

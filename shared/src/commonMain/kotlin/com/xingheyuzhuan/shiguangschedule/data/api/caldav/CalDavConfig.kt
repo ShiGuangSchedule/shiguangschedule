@@ -16,16 +16,23 @@ data class CalDavConfig(
         val ENCRYPTED_PASSWORD = stringPreferencesKey("caldav_encrypted_pwd")
         val CRYPTO_IV = stringPreferencesKey("caldav_crypto_iv")
 
-        fun fromPreferences(prefs: Preferences, crypto: SecureCrypto): CalDavConfig? {
-            val url = prefs[URL]
-            val username = prefs[USERNAME]
+        /**
+         * 从 DataStore 偏好设置还原 CalDAV 配置。
+         * 密码以加密形式存储，解密后填入；缺失或解密失败时对应字段为空字符串。
+         */
+        fun fromPreferences(prefs: Preferences, crypto: SecureCrypto): CalDavConfig {
             val encrypted = prefs[ENCRYPTED_PASSWORD]
             val iv = prefs[CRYPTO_IV]
-            if (url.isNullOrBlank() || username.isNullOrBlank() ||
-                encrypted.isNullOrBlank() || iv.isNullOrBlank()
-            ) return null
-            val password = crypto.decrypt(encrypted, iv) ?: return null
-            return CalDavConfig(url = url, username = username, password = password)
+            val password = if (!encrypted.isNullOrBlank() && !iv.isNullOrBlank()) {
+                crypto.decrypt(encrypted, iv) ?: ""
+            } else {
+                ""
+            }
+            return CalDavConfig(
+                url = prefs[URL] ?: "",
+                username = prefs[USERNAME] ?: "",
+                password = password
+            )
         }
     }
 }
