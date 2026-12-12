@@ -10,7 +10,9 @@ import com.xingheyuzhuan.shiguangschedule.data.repository.CourseTableRepository
 import com.xingheyuzhuan.shiguangschedule.data.repository.StyleSettingsRepository
 import com.xingheyuzhuan.shiguangschedule.data.repository.TimeScheduleRepository
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.components.ScheduleGridStyleComposed.Companion.toComposedStyle
+import com.xingheyuzhuan.shiguangschedule.ui.schedule.model.FloatingSession
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.model.ScheduleConfigPackage
+import com.xingheyuzhuan.shiguangschedule.ui.schedule.model.ScheduleUiState
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.model.WeeklyScheduleUiState
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.util.CourseMergeUtils.gridScaleToTime
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.util.CourseMergeUtils.mergeCourses
@@ -19,14 +21,19 @@ import com.xingheyuzhuan.shiguangschedule.ui.schedule.util.formatToHHmm
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.util.getTodayLocalDate
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.util.startOfWeek
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.DateTimeUnit
@@ -38,10 +45,9 @@ import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import org.koin.core.annotation.KoinViewModel
-import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
-@OptIn(ExperimentalUuidApi::class, ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class)
 @KoinViewModel
 class WeeklyScheduleViewModel(
     private val appSettingsRepository: AppSettingsRepository,
@@ -50,8 +56,22 @@ class WeeklyScheduleViewModel(
     private val styleSettingsRepository: StyleSettingsRepository
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(WeeklyScheduleUiState())
-    val uiState: StateFlow<WeeklyScheduleUiState> = _uiState.asStateFlow()
+    private val _baseState: MutableStateFlow<WeeklyScheduleUiState> = MutableStateFlow(WeeklyScheduleUiState())
+
+    private val uiState: StateFlow<WeeklyScheduleUiState> = _baseState.asStateFlow()
+
+    private val _floatingSession = MutableStateFlow<FloatingSession?>(null)
+
+    val floatingSession: StateFlow<FloatingSession?> = _floatingSession.asStateFlow()
+
+    private val _initialized = MutableStateFlow(false)
+
+    /** 页面对外状态：首次数据齐备后固定为 [ScheduleUiState.Ready]。 */
+    val scheduleUiState: StateFlow<ScheduleUiState> = _initialized
+        .flatMapLatest { ready -> if (ready) uiState else flowOf(null) }
+        .filterNotNull()
+        .map { ScheduleUiState.Ready(it) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, ScheduleUiState.Loading)
 
     private val _pagerMondayDate = MutableStateFlow(
         getTodayLocalDate().startOfWeek(DayOfWeek.MONDAY)
@@ -148,6 +168,11 @@ class WeeklyScheduleViewModel(
         }
     }.flatMapLatest { it }
 
+    private val readyMarkersFlow: Flow<Unit> = combine(
+        timeSlotsFlow.onEach { },
+        currentCoursesFlow.onEach { }
+    ) { _, _ -> }
+
     init {
         viewModelScope.launch {
             val configAndTimeFlow = combine(
@@ -189,8 +214,6 @@ class WeeklyScheduleViewModel(
 
                 val wallpaperPath = appSettingsRepository.getActiveWallpaperPath(isDark)
 
-                val previousState = _uiState.value
-
                 WeeklyScheduleUiState(
                     style = configPkg.style,
                     showWeekends = config?.showWeekends ?: false,
@@ -206,11 +229,14 @@ class WeeklyScheduleViewModel(
                     pagerMondayDate = configPkg.mondayDate,
                     currentSectionIndex = currentSectionIndex,
                     daysUntilStart = daysUntil,
-                    floatingCourse = previousState.floatingCourse,
-                    floatingSourceWeek = previousState.floatingSourceWeek,
                     wallpaperPath = wallpaperPath
                 )
-            }.collect { _uiState.value = it }
+            }
+                .combine(readyMarkersFlow) { state, _ -> state }
+                .collect { state ->
+                    _baseState.value = state
+                    if (!_initialized.value) _initialized.value = true
+                }
         }
     }
 
@@ -239,24 +265,14 @@ class WeeklyScheduleViewModel(
      * 进入跨周移动暂存状态
      */
     fun enterFloatingMode(course: CourseWithWeeks, sourceWeek: Int) {
-        _uiState.update {
-            it.copy(
-                floatingCourse = course,
-                floatingSourceWeek = sourceWeek
-            )
-        }
+        _floatingSession.value = FloatingSession(course, sourceWeek)
     }
 
     /**
      * 全清空或取消挂起队列
      */
     fun exitFloatingMode() {
-        _uiState.update {
-            it.copy(
-                floatingCourse = null,
-                floatingSourceWeek = null
-            )
-        }
+        _floatingSession.value = null
     }
 
     /**
@@ -271,9 +287,12 @@ class WeeklyScheduleViewModel(
     ) {
         viewModelScope.launch {
             try {
-                val state = _uiState.value
-                val courseWrapper = state.floatingCourse ?: return@launch
-                val sourceWeek = state.floatingSourceWeek ?: return@launch
+                val session = _floatingSession.value ?: return@launch
+                _floatingSession.value = null
+
+                val courseWrapper = session.course
+                val sourceWeek = session.sourceWeek
+                val state = uiState.value
                 val mode = state.style.toComposedStyle().scheduleMode
                 val slots = state.timeSlots
 
@@ -358,12 +377,6 @@ class WeeklyScheduleViewModel(
             } catch (e: Exception) {
                 e.printStackTrace()
             } finally {
-                _uiState.update {
-                    it.copy(
-                        floatingCourse = null,
-                        floatingSourceWeek = null
-                    )
-                }
                 onComplete()
             }
         }
@@ -381,7 +394,7 @@ class WeeklyScheduleViewModel(
     ) {
         viewModelScope.launch {
             try {
-                val state = _uiState.value
+                val state = uiState.value
                 val mode = state.style.toComposedStyle().scheduleMode
                 val slots = state.timeSlots
                 val currentWeek = state.weekIndexInPager ?: state.currentWeekNumber ?: return@launch

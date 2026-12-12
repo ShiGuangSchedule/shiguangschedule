@@ -1,21 +1,21 @@
 [versions]
 # 构建与 SDK 版本
-agp = "9.5.1"
+agp = "9.5.3"
 android-compileSdk = "37"
 android-minSdk = "26"
 android-targetSdk = "37"
-kotlin = "2.4.20"
+kotlin = "2.4.21"
 ksp = "2.3.10"
 
 # KMP & Compose Multiplatform 专属
 composeMultiplatform = "1.12.2"
 kotlinxCoroutines = "1.11.0"
 material3 = "1.12.0-alpha03"
-materialKolor = "6.0.0"
+materialKolor = "6.1.0"
 compose-adaptive = "1.3.0"
 
 # KMP 跨平台核心组件
-lifecycle = "2.11.0"
+lifecycle = "2.11.1"
 compose-multiplatform-lifecycle = "2.11.0"
 multiplatform-nav3-ui = "1.2.0"
 room3 = "3.0.3"
@@ -23,6 +23,7 @@ sqlite = "2.7.1"
 datastore = "1.3.0"
 filekit = "0.17.1"
 kmp-zip = "2.1.0"
+xmlutil = "1.0.2"
 
 # Android 平台专属依赖
 coreKtx = "1.19.1"
@@ -33,8 +34,8 @@ coreRemoteViews = "1.1.0"
 webkit = "1.18.0"
 
 # 网络与持久化/序列化
-ktor = "3.6.1"
-wire = "7.2.1"
+ktor = "3.6.2"
+wire = "7.2.2"
 kotlinSerialization = "1.13.0"
 okio = "3.18.2"
 kotlinxDateTime = "0.8.0"
@@ -122,6 +123,8 @@ kgit = { module = "io.github.xingheyuzhuan:kgit", version.ref = "kgit" }
 aboutlibraries-compose-m3 = { module = "com.mikepenz:aboutlibraries-compose-m3", version.ref = "aboutLibraries" }
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
 kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinxDateTime" }
+filekit-dialogs-compose = { module = "io.github.vinceglb:filekit-dialogs-compose", version.ref = "filekit" }
+xmlutil-serialization = { module = "io.github.pdvrieze.xmlutil:serialization", version.ref = "xmlutil" }
 
 # Koin 依赖注入
 koin-bom = { module = "io.insert-koin:koin-bom", version.ref = "koin" }
@@ -143,7 +146,6 @@ nucleus-notification-common = { module = "dev.nucleusframework:nucleus.notificat
 nucleus-autolaunch = { module = "dev.nucleusframework:nucleus.autolaunch", version.ref = "nucleus" }
 nucleus-system-color = { module = "dev.nucleusframework:nucleus.system-color", version.ref = "nucleus" }
 
-filekit-dialogs-compose = { module = "io.github.vinceglb:filekit-dialogs-compose", version.ref = "filekit" }
 kmp-zip = { module = "no.synth:kmp-zip", version.ref = "kmp-zip" }
 
 

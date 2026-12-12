@@ -11,7 +11,6 @@ import android.media.AudioManager
 import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
-import androidx.core.content.edit
 import androidx.core.content.getSystemService
 import com.xingheyuzhuan.shiguangschedule.MainActivity
 import com.xingheyuzhuan.shiguangschedule.R
@@ -39,19 +38,13 @@ class CourseAlarmReceiver : BroadcastReceiver(), KoinComponent {
         const val EXTRA_COURSE_TEACHER = "extra_course_teacher"
         const val EXTRA_COURSE_ID = "course_id"
 
-        const val EXTRA_DND_ACTION = "extra_dnd_action"
-        const val DND_ACTION_START = "dnd_action_start"
-        const val DND_ACTION_END = "dnd_action_end"
-
         const val EXTRA_ALARM_SLOT_ID = "EXTRA_ALARM_SLOT_ID"
-        // 覆盖 50001 (DND) 到 50110 (Course Reminders)
-        private const val SLOT_START = 50001
-        private const val SLOT_END = 50110
 
         const val ACTION_DISMISS_NOTIFICATION = "com.xingheyuzhuan.shiguangschedule.ACTION_DISMISS_NOTIFICATION"
+        const val ACTION_COURSE_REMIND = "com.xingheyuzhuan.shiguangschedule.ACTION_COURSE_REMIND"
+        const val ACTION_DND_START = "com.xingheyuzhuan.shiguangschedule.ACTION_DND_START"
+        const val ACTION_DND_END = "com.xingheyuzhuan.shiguangschedule.ACTION_DND_END"
 
-        private const val ALARM_IDS_PREFS = "alarm_ids_prefs"
-        private const val KEY_ACTIVE_ALARM_IDS = "active_alarm_ids"
         private const val TAG = "CourseAlarmReceiver"
 
         fun toggleMode(context: Context, enableMode: Boolean, modeType: AutoControlMode) {
@@ -86,11 +79,10 @@ class CourseAlarmReceiver : BroadcastReceiver(), KoinComponent {
                 return
             }
 
-            val slotId = intent?.getIntExtra(EXTRA_ALARM_SLOT_ID, -1) ?: -1
-            val dndAction = intent?.getStringExtra(EXTRA_DND_ACTION)
-
-            if (intent?.data != null || (slotId !in SLOT_START..SLOT_END && dndAction.isNullOrEmpty())) {
-                Log.d(TAG, "已拦截非法或旧版闹钟。")
+            val safeIntent = intent ?: return
+            val action = safeIntent.action
+            if (action != ACTION_COURSE_REMIND && action != ACTION_DND_START && action != ACTION_DND_END) {
+                Log.d(TAG, "已拦截非法或旧版闹钟：$action")
                 return
             }
 
@@ -104,26 +96,25 @@ class CourseAlarmReceiver : BroadcastReceiver(), KoinComponent {
                         Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA ||
                                 androidSettings.compatWearableSync
 
-                    if (!dndAction.isNullOrEmpty()) {
-                        when (dndAction) {
-                            DND_ACTION_START -> toggleMode(ctx, true, modeToUse)
-                            DND_ACTION_END -> {
-                                toggleMode(ctx, false, modeToUse)
-                                DndSchedulerWorker.enqueueWork(ctx)
-                            }
+                    if (action == ACTION_DND_START || action == ACTION_DND_END) {
+                        if (action == ACTION_DND_START) {
+                            toggleMode(ctx, true, modeToUse)
+                        } else {
+                            toggleMode(ctx, false, modeToUse)
+                            DndSchedulerWorker.enqueueWork(ctx)
                         }
                     } else {
-                        val courseName = intent?.getStringExtra(EXTRA_COURSE_NAME).takeUnless { it.isNullOrEmpty() }
+                        val slotId = safeIntent.getIntExtra(EXTRA_ALARM_SLOT_ID, -1)
+                        val courseName = safeIntent.getStringExtra(EXTRA_COURSE_NAME).takeUnless { it.isNullOrEmpty() }
                             ?: ctx.getString(R.string.notification_unknown_course)
 
-                        val position = intent?.getStringExtra(EXTRA_COURSE_POSITION).takeUnless { it.isNullOrEmpty() }
+                        val position = safeIntent.getStringExtra(EXTRA_COURSE_POSITION).takeUnless { it.isNullOrEmpty() }
                             ?: ctx.getString(R.string.notification_unknown_position)
-                        val teacher = intent?.getStringExtra(EXTRA_COURSE_TEACHER) ?: ""
-                        val courseIdString = intent?.getStringExtra(EXTRA_COURSE_ID)
+                        val teacher = safeIntent.getStringExtra(EXTRA_COURSE_TEACHER) ?: ""
+                        val courseIdString = safeIntent.getStringExtra(EXTRA_COURSE_ID)
 
                         if (!courseIdString.isNullOrEmpty()) {
                             showNotification(ctx, slotId, courseName, position, teacher, isCompatMode)
-                            removeAlarmIdFromPrefs(ctx, courseIdString)
                             updateAllWidgets(ctx)
                         }
                     }
@@ -216,14 +207,5 @@ class CourseAlarmReceiver : BroadcastReceiver(), KoinComponent {
         }
 
         nm.notify(notificationId, builder.build())
-    }
-
-    private fun removeAlarmIdFromPrefs(context: Context, courseId: String) {
-        val sp = context.getSharedPreferences(ALARM_IDS_PREFS, Context.MODE_PRIVATE)
-        val currentIds = sp.getStringSet(KEY_ACTIVE_ALARM_IDS, null)?.toMutableSet()
-        if (currentIds != null) {
-            currentIds.remove(courseId)
-            sp.edit { putStringSet(KEY_ACTIVE_ALARM_IDS, currentIds) }
-        }
     }
 }

@@ -2,6 +2,7 @@ package com.xingheyuzhuan.shiguangschedule.data.model
 
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import org.jetbrains.compose.resources.StringResource
 import shiguangschedule.shared.generated.resources.Res
@@ -31,6 +32,17 @@ enum class AutoControlMode(val value: String, val labelRes: StringResource) {
 }
 
 /**
+ * 自动模式偏移分钟（正数向外，负数向内）。
+ *
+ * @property start 开始偏移：上课开始的偏移分钟数
+ * @property end 结束偏移：课程结束的偏移分钟数
+ */
+data class AutoModeOffset(
+    val start: Int = 0,
+    val end: Int = 0
+)
+
+/**
  * Android 平台专属应用设置业务模型。
  */
 data class AndroidAppSettingsModel(
@@ -42,18 +54,27 @@ data class AndroidAppSettingsModel(
      * 开启后关闭 Ongoing 通知以方便手环抓取；
      * 关闭后使用 Android 16 实时更新特性。
      */
-    val compatWearableSync: Boolean = false
+    val compatWearableSync: Boolean = false,
+
+    /** 自动模式时间偏移 */
+    val autoModeOffset: AutoModeOffset = AutoModeOffset()
 ) {
     companion object {
         val KEY_AUTO_CONTROL_MODE = stringPreferencesKey("auto_control_mode")
         val KEY_COMPAT_WEARABLE_SYNC = booleanPreferencesKey("compat_wearable_sync")
+        val KEY_AUTO_MODE_START_OFFSET_MINUTES = intPreferencesKey("auto_mode_start_offset_minutes")
+        val KEY_AUTO_MODE_END_OFFSET_MINUTES = intPreferencesKey("auto_mode_end_offset_minutes")
 
         /** 从 Preferences 中解析出模型，缺失键时使用默认值。 */
         fun fromPreferences(prefs: Preferences): AndroidAppSettingsModel {
             val d = AndroidAppSettingsModel()
             return AndroidAppSettingsModel(
                 autoControlMode = AutoControlMode.fromString(prefs[KEY_AUTO_CONTROL_MODE]),
-                compatWearableSync = prefs[KEY_COMPAT_WEARABLE_SYNC] ?: d.compatWearableSync
+                compatWearableSync = prefs[KEY_COMPAT_WEARABLE_SYNC] ?: d.compatWearableSync,
+                autoModeOffset = AutoModeOffset(
+                    start = prefs[KEY_AUTO_MODE_START_OFFSET_MINUTES] ?: d.autoModeOffset.start,
+                    end = prefs[KEY_AUTO_MODE_END_OFFSET_MINUTES] ?: d.autoModeOffset.end
+                )
             )
         }
     }

@@ -1,3 +1,4 @@
+import dev.nucleusframework.desktop.application.dsl.GraalvmChannel
 import dev.nucleusframework.desktop.application.dsl.NativeImageOptimization
 import dev.nucleusframework.desktop.application.dsl.TargetFormat
 
@@ -13,7 +14,7 @@ kotlin {
     jvmToolchain(21)
 }
 
-val appVersion = "2.1.0"
+val appVersion = "2.2.0"
 
 dependencies {
 
@@ -47,10 +48,11 @@ nucleus.application {
 
         toolchain {
             autoDownload = true
-            version = "25.0.1"  //macos x64 最后支持版本
+            channel = GraalvmChannel.INNOVATION
         }
 
         optimization = NativeImageOptimization.SIZE
+        buildArgs.add("-H:IncludeLocales=zh,zh_CN,zh_TW,en")
 
         windows {
             bundleCRuntime = true
@@ -81,7 +83,11 @@ nucleus.application {
         packageVersion = appVersion
 
         homepage = "https://github.com/ShiGuangSchedule/shiguangschedule"
-        artifactName = "\${name}-v\${version}-\${os}-\${arch}.\${ext}"
+        vendor = "XingHeYuZhuan"
+        copyright = "Copyright (C) 2025 XingHeYuZhuan"
+        description = "拾光课程表"
+        licenseFile.set(project.file("LICENSE"))
+        artifactName = $$"${name}-v${version}-${os}-${arch}.${ext}"
 
         modules(
             "jdk.unsupported",

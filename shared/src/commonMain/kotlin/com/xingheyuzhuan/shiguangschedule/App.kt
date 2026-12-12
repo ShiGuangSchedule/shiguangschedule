@@ -8,7 +8,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
@@ -42,6 +41,7 @@ import com.xingheyuzhuan.shiguangschedule.ui.settings.additional.LanguageSetting
 import com.xingheyuzhuan.shiguangschedule.ui.settings.additional.MoreOptionsScreen
 import com.xingheyuzhuan.shiguangschedule.ui.settings.additional.OpenSourceLicensesScreen
 import com.xingheyuzhuan.shiguangschedule.ui.settings.backup.BackupScreen
+import com.xingheyuzhuan.shiguangschedule.ui.settings.calendar.CalendarServiceScreen
 import com.xingheyuzhuan.shiguangschedule.ui.settings.contribution.ContributionScreen
 import com.xingheyuzhuan.shiguangschedule.ui.settings.conversion.CourseTableConversionScreen
 import com.xingheyuzhuan.shiguangschedule.ui.settings.course.AddEditCourseScreen
@@ -69,8 +69,8 @@ fun App() {
     val viewModel: SettingsViewModel = koinViewModel()
     val state by viewModel.uiState.collectAsState()
 
-    if (state.isReady) {
-        ShiguangScheduleTheme(settings = state.appSettings) {
+    ShiguangScheduleTheme(settings = state.appSettings) {
+        if (state.isReady) {
             val startDest = remember(state.appSettings.startScreen) {
                 when (state.appSettings.startScreen) {
                     StartScreen.COURSE_SCHEDULE -> Destination.CourseSchedule
@@ -79,8 +79,6 @@ fun App() {
             }
             AppNavigation(startDestination = startDest)
         }
-    } else {
-        Surface(modifier = Modifier.fillMaxSize()) {}
     }
 }
 
@@ -253,6 +251,7 @@ fun EntryProviderScope<Destination>.commonEntryBuilder(
     entry<Destination.LanguageSettings> { LanguageSettingScreen(onBack) }
     entry<Destination.WidgetStyleSettings> { WidgetStyleSettingsScreen(onBack) }
     entry<Destination.HolidayManagement> { HolidayManagementScreen(onBack = onBack) }
+    entry<Destination.CalendarService> { CalendarServiceScreen(onBack = onBack) }
 
     entry<Destination.TimeScheduleManagement> {
         TimeScheduleManagementScreen(

@@ -5,6 +5,10 @@
     <!-- 通用按鈕和提示資訊 -->
     <string name="action_confirm">確定</string>
     <string name="action_cancel">取消</string>
+    <string name="action_previous_week">上一週</string>
+    <string name="action_next_week">下一週</string>
+    <string name="action_select_date">選擇日期</string>
+    <string name="action_jump_to_today">回到今天</string>
     <string name="a11y_save">儲存</string>
     <string name="a11y_delete">刪除</string>
     <string name="a11y_edit">編輯</string>
@@ -79,7 +83,7 @@
     <string name="label_courses_overlap">%1$d門重疊</string>
     <string name="course_time_sections_count">(%1$s節)</string>
     <string name="title_select_week">選擇週次</string>
-    <string name="title_current_week">第 %1$s 週</string>
+    <string name="title_current_week">第%1$s週</string>
     <string name="title_vacation">假期中</string>
     <string name="status_semester_ended">學期已結束 %1$d 天</string>
     <string name="status_week_calc_error">週次計算錯誤</string>
@@ -103,6 +107,15 @@
         <item>週六</item>
         <item>週日</item>
     </string-array>
+
+    <!-- 數字單位 -->
+    <string name="unit_year">年</string>
+    <string name="unit_month">月</string>
+    <string name="unit_day">日</string>
+    <string name="unit_hour">小時</string>
+    <string name="unit_minute">分鐘</string>
+    <string name="unit_second">秒</string>
+    <string name="unit_count">個</string>
     
     <!-- 通知與鬧鐘 -->
     <string name="format_week_display">%1$d週</string>
@@ -642,4 +655,41 @@
     <string name="toast_code_not_found">適配代碼不存在，請先更新學校倉庫</string>
     <string name="toast_push_success_format">已推送給 %1$d 個瀏覽器插件</string>
     <string name="toast_push_failed_format">推送失敗：%1$s</string>
+    <string name="a11y_expand">展開</string>
+    <string name="a11y_collapse">收合</string>
+    <string name="a11y_decrease">減少</string>
+    <string name="a11y_increase">增加</string>
+    <string name="item_auto_mode_time_offset">自動模式時間偏移</string>
+    <string name="item_auto_mode_start_advance">提前進入模式</string>
+    <string name="desc_auto_mode_start_advance">課程開始前多少分鐘進入</string>
+    <string name="item_auto_mode_end_delay">延後退出模式</string>
+    <string name="desc_auto_mode_end_delay">課程結束後多少分鐘退出</string>
+    <string name="title_calendar_service">行事曆服務</string>
+    <string name="section_calendar_tools">工具</string>
+    <string name="item_export_ics">匯出 ICS 檔案</string>
+    <string name="desc_export_ics">匯出ics檔案,點擊產生指定提醒時間參數的檔案</string>
+    <string name="item_write_local_calendar">寫入本機行事曆帳號</string>
+    <string name="desc_write_local_calendar">將目前課表寫入系統行事曆帳號</string>
+    <string name="item_caldav_sync">CalDAV 同步</string>
+    <string name="desc_caldav_sync">將目前課表上傳到 CalDAV 伺服器</string>
+    <string name="item_caldav_config">CalDAV 設定</string>
+    <string name="desc_caldav_unconfigured">未設定 CalDAV 伺服器</string>
+    <string name="label_caldav_password">密碼</string>
+    <string name="action_test_connection">測試連線</string>
+    <string name="action_testing">測試中...</string>
+    <string name="toast_caldav_sync_success">CalDAV 同步成功</string>
+    <string name="toast_caldav_sync_failed">CalDAV 同步失敗：%1$s</string>
+    <string name="toast_caldav_test_success">CalDAV 連線測試成功</string>
+    <string name="toast_caldav_test_failed">CalDAV 連線測試失敗：%1$s</string>
+    <string name="toast_caldav_config_saved">CalDAV 設定已儲存</string>
+    <string name="toast_save_failed">儲存失敗：%1$s</string>
+    <string name="toast_unknown_error">未知錯誤</string>
+    <string name="error_caldav_url_empty">CalDAV 伺服器位址為空</string>
+    <string name="error_caldav_url_empty_config">CalDAV 伺服器位址為空，請填寫並儲存設定</string>
+    <string name="error_caldav_upload_failed">行事曆「%1$s」上傳失敗：%2$s</string>
+    <string name="desc_calendar_service_entry">行事曆相關工具與服務</string>
+    <string name="label_calendar_sync_target_local">本機行事曆帳號</string>
+    <string name="label_calendar_sync_target_caldav">CalDAV 帳號</string>
+    <string name="title_sync_service_settings">同步服務設定</string>
+    <string name="desc_sync_service_settings">選擇自動同步的目標服務</string>
 </resources>

@@ -20,21 +20,16 @@ import com.xingheyuzhuan.shiguangschedule.data.model.CourseImportExport.ExportCo
 import com.xingheyuzhuan.shiguangschedule.data.model.CourseImportExport.ImportCourseJsonModel
 import com.xingheyuzhuan.shiguangschedule.data.model.CourseImportExport.PublicScheduleTemplateJsonModel
 import com.xingheyuzhuan.shiguangschedule.data.model.CourseImportExport.TimeSlotJsonModel
-import com.xingheyuzhuan.shiguangschedule.tool.CalendarAccountManager
-import com.xingheyuzhuan.shiguangschedule.tool.IcsExportTool
 import kotlinx.coroutines.flow.first
-import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import org.koin.core.annotation.Single
 import kotlin.random.Random
 import kotlin.time.Clock
-import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 /**
  * 课表数据转换仓库：提供课程、作息、组合作息与学期配置的独立/全量导入导出，以及日历同步能力。
  */
-@OptIn(ExperimentalUuidApi::class)
 @Single
 class CourseConversionRepository(
     private val courseDao: CourseDao,
@@ -493,79 +488,6 @@ class CourseConversionRepository(
             timeSlots = exportTimeSlots,
             config = exportConfig,
             comboSchedule = comboScheduleExport
-        )
-    }
-
-    // 日历与 ICS 导出接口
-
-    /**
-     * 将指定课表导出为 ICS 格式的日历文件内容。
-     */
-    suspend fun exportToIcsString(tableId: String, alarmMinutes: Int?): String? {
-        val courses = courseDao.getCoursesWithWeeksByTableId(tableId).first()
-        val courseConfig = appSettingsRepository.getCourseConfigOnce(tableId)
-        val semesterStartDate = courseConfig?.semesterStartDate?.let {
-            try { LocalDate.parse(it) } catch (_: Exception) { null }
-        }
-
-        if (semesterStartDate == null || courseConfig.semesterTotalWeeks <= 0) {
-            return null
-        }
-
-        val appSettings = appSettingsRepository.getAppSettingsOnce()
-        val holidayDatesSet = appSettings.holidays
-            .filter { it.isHoliday }
-            .flatMap { it.dates }
-            .toSet()
-
-        return IcsExportTool.generateIcsFileContent(
-            courses = courses,
-            getTimeSlotsForDate = { date ->
-                timeScheduleRepository.getEffectiveTimeSlotsOnce(tableId, date)
-            },
-            semesterStartDate = semesterStartDate,
-            semesterTotalWeeks = courseConfig.semesterTotalWeeks,
-            firstDayOfWeekInt = courseConfig.firstDayOfWeek,
-            alarmMinutes = alarmMinutes,
-            isHolidayDate = { date -> date in holidayDatesSet }
-        )
-    }
-
-    /**
-     * 将当前生效的课表数据同步到系统日历账户。
-     */
-    suspend fun syncCurrentTableToSystemCalendar(): Boolean {
-        val appSettings = appSettingsRepository.getAppSettingsOnce()
-        val currentTableId = appSettings.currentCourseTableId
-        if (currentTableId.isEmpty()) return true
-
-        val courses = courseDao.getCoursesWithWeeksByTableId(currentTableId).first()
-        val alarmMinutes = appSettings.remindBeforeMinutes
-        val courseConfig = appSettingsRepository.getCourseConfigOnce(currentTableId)
-
-        val semesterStartDate = courseConfig?.semesterStartDate?.let {
-            try { LocalDate.parse(it) } catch (_: Exception) { null }
-        } ?: return true
-
-        if (courseConfig.semesterTotalWeeks <= 0 || courses.isEmpty()) {
-            return true
-        }
-
-        val holidayDatesSet = appSettings.holidays
-            .filter { it.isHoliday }
-            .flatMap { it.dates }
-            .toSet()
-
-        return CalendarAccountManager.syncCurrentTableToSystemCalendar(
-            courses = courses,
-            getTimeSlotsForDate = { date ->
-                timeScheduleRepository.getEffectiveTimeSlotsOnce(currentTableId, date)
-            },
-            semesterStartDate = semesterStartDate,
-            semesterTotalWeeks = courseConfig.semesterTotalWeeks,
-            firstDayOfWeekInt = courseConfig.firstDayOfWeek,
-            alarmMinutes = alarmMinutes,
-            isHolidayDate = { date -> date in holidayDatesSet }
         )
     }
 }

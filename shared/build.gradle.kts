@@ -85,6 +85,9 @@ kotlin {
                 implementation(libs.kotlinx.datetime)
                 implementation(libs.kgit)
                 implementation(libs.okio)
+                implementation(libs.wire.runtime)
+                implementation(libs.filekit.dialogs.compose)
+                implementation(libs.xmlutil.serialization)
 
                 // Ktor 核心网络库
                 implementation(libs.ktor.client.core)
@@ -98,12 +101,6 @@ kotlin {
                 implementation(libs.androidx.room3.runtime)
                 implementation(libs.androidx.datastore.preferences)
                 implementation(libs.androidx.datastore.core)
-
-                // Wire Protobuf 运行时
-                implementation(libs.wire.runtime)
-
-                // FileKit
-                implementation(libs.filekit.dialogs.compose)
             }
         }
 

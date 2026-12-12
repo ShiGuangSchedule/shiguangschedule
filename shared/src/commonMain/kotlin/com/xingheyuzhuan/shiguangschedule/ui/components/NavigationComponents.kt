@@ -345,10 +345,10 @@ private fun CapsuleNavigationBar(
             .background(NavigationBarDefaults.containerColor),
         contentAlignment = Alignment.CenterStart,
     ) {
-        if (slotWidthPx > 0f) {
+        if (slotWidthPx > 0f && initialized) {
             Box(
                 modifier = Modifier
-                    .offset { IntOffset(indicatorX.roundToInt(), 0) }
+                    .offset { IntOffset(currentOffset.roundToInt(), 0) }
                     .width(with(density) { slotWidthPx.toDp() })
                     .fillMaxSize()
                     .clip(CircleShape)
@@ -364,7 +364,7 @@ private fun CapsuleNavigationBar(
                         maxOf(start, currentOffset)
                     ).coerceAtLeast(0f)
                 val coverage = (overlap / slotWidthPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
-                val active = coverage > 0.5f
+                val active = initialized && coverage > 0.5f
                 val tint = if (active) activeContentColor else inactiveContentColor
                 val icon = if (active) item.selectedIcon else item.unselectedIcon
 

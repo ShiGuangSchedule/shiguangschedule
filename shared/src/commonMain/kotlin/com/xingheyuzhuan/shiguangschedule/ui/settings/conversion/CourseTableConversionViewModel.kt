@@ -13,7 +13,10 @@ import okio.BufferedSource
 import org.jetbrains.compose.resources.getString
 import org.koin.core.annotation.KoinViewModel
 import shiguangschedule.shared.generated.resources.Res
-import shiguangschedule.shared.generated.resources.*
+import shiguangschedule.shared.generated.resources.error_export_failed
+import shiguangschedule.shared.generated.resources.error_export_table_not_found
+import shiguangschedule.shared.generated.resources.error_import_failed
+import shiguangschedule.shared.generated.resources.toast_import_success
 
 /**
  * 课表导入/导出界面的 ViewModel。
@@ -50,16 +53,6 @@ class CourseTableConversionViewModel(
     }
 
     /**
-     * 点击导出 ICS 按钮：显示导出选择对话框并指定类型为 ICS
-     */
-    fun onExportIcsClick() {
-        _uiState.value = _uiState.value.copy(
-            showExportTableDialog = true,
-            exportType = ExportType.ICS
-        )
-    }
-
-    /**
      * 关闭所有弹窗对话框
      */
     fun dismissDialog() {
@@ -80,9 +73,9 @@ class CourseTableConversionViewModel(
     }
 
     /**
-     * 当用户在弹窗中确认导出课表时触发（根据当前 exportType 区分 JSON 或 ICS）
+     * 当用户在弹窗中确认导出课表时触发
      */
-    fun onExportTableSelected(tableId: String, alarmMinutes: Int?) {
+    fun onExportTableSelected(tableId: String) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
             try {
@@ -96,14 +89,6 @@ class CourseTableConversionViewModel(
                         _events.send(ConversionEvent.LaunchExportFileCreator(jsonString))
                     } else {
                         val message = getString(Res.string.error_export_table_not_found)
-                        _events.send(ConversionEvent.ShowMessage(message))
-                    }
-                } else if (_uiState.value.exportType == ExportType.ICS) {
-                    val icsContent = courseConversionRepository.exportToIcsString(tableId, alarmMinutes)
-                    if (icsContent != null) {
-                        _events.send(ConversionEvent.LaunchExportIcsFileCreator(icsContent))
-                    } else {
-                        val message = getString(Res.string.error_ics_export_data_failed)
                         _events.send(ConversionEvent.ShowMessage(message))
                     }
                 }
@@ -139,29 +124,6 @@ class CourseTableConversionViewModel(
             }
         }
     }
-
-    /**
-     * 点击同步到系统日历按钮触发的逻辑
-     */
-    fun onSyncToCalendarClick() {
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true)
-            try {
-                val success = courseConversionRepository.syncCurrentTableToSystemCalendar()
-                val message = if (success) {
-                    getString(Res.string.toast_sync_calendar_success)
-                } else {
-                    getString(Res.string.error_sync_calendar_failed)
-                }
-                _events.send(ConversionEvent.ShowMessage(message))
-            } catch (_: Exception) {
-                val message = getString(Res.string.error_sync_calendar_failed)
-                _events.send(ConversionEvent.ShowMessage(message))
-            } finally {
-                _uiState.value = _uiState.value.copy(isLoading = false)
-            }
-        }
-    }
 }
 
 /**
@@ -179,8 +141,7 @@ data class ConversionUiState(
  */
 enum class ExportType {
     NONE,
-    JSON,
-    ICS
+    JSON
 }
 
 /**
@@ -189,6 +150,5 @@ enum class ExportType {
 sealed class ConversionEvent {
     data class LaunchImportFilePicker(val tableId: String) : ConversionEvent()
     data class LaunchExportFileCreator(val jsonContent: String) : ConversionEvent()
-    data class LaunchExportIcsFileCreator(val icsContent: String) : ConversionEvent()
     data class ShowMessage(val message: String) : ConversionEvent()
 }

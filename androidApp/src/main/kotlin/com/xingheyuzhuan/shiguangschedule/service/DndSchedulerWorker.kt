@@ -15,7 +15,9 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.xingheyuzhuan.shiguangschedule.MainActivity
 import com.xingheyuzhuan.shiguangschedule.data.model.AutoControlMode
+import com.xingheyuzhuan.shiguangschedule.data.model.AutoModeOffset
 import com.xingheyuzhuan.shiguangschedule.data.repository.AndroidAppSettingsRepository
 import com.xingheyuzhuan.shiguangschedule.data.repository.WidgetRepository
 import kotlinx.coroutines.flow.first
@@ -79,13 +81,15 @@ class DndSchedulerWorker(
             Log.w(TAG, "勿扰模式权限未授予")
         }
 
-        val shouldBeModeOn = isCurrentlyInDndTime()
+        val offset = androidSettings.autoModeOffset
+
+        val shouldBeModeOn = isCurrentlyInDndTime(DND_SCHEDULER_CHECK_DAYS, offset)
         Log.d(TAG, "当前模式状态校准：$shouldBeModeOn")
 
         // 调度前先清理旧闹钟
         cancelDndAlarms()
 
-        val (nextStartAlarm, nextEndAlarm) = findNextDndAlarmTimes(DND_SCHEDULER_CHECK_DAYS)
+        val (nextStartAlarm, nextEndAlarm) = findNextDndAlarmTimes(DND_SCHEDULER_CHECK_DAYS, offset)
 
         if (nextStartAlarm == null && nextEndAlarm == null) {
             return Result.success()
@@ -97,44 +101,75 @@ class DndSchedulerWorker(
         return Result.success()
     }
 
-    private suspend fun findNextDndAlarmTimes(checkDays: Long): Pair<LocalDateTime?, LocalDateTime?> {
+    /** 合并重叠/相邻课程为连续区间，再应用自动模式偏移，得到实际的闹钟区间 */
+    private suspend fun buildOffsetBlocks(
+        checkDays: Long,
+        offset: AutoModeOffset
+    ): List<Pair<LocalDateTime, LocalDateTime>> {
         val now = LocalDateTime.now(ZoneId.systemDefault())
         val startDate = now.toLocalDate().format(DATE_FORMATTER)
         val endDate = now.toLocalDate().plusDays(checkDays - 1).format(DATE_FORMATTER)
 
-        val courses = widgetRepository.getWidgetCoursesByDateRange(startDate, endDate).first()
+        val sorted = widgetRepository.getWidgetCoursesByDateRange(startDate, endDate).first()
             .filter { !it.isSkipped }
+            .map { course ->
+                val date = LocalDate.parse(course.date, DATE_FORMATTER)
+                date.atTime(LocalTime.parse(course.startTime)) to date.atTime(LocalTime.parse(course.endTime))
+            }
+            .sortedBy { it.first }
+
+        val merged = mutableListOf<Pair<LocalDateTime, LocalDateTime>>()
+        for ((start, end) in sorted) {
+            if (merged.isEmpty() || start.isAfter(merged.last().second)) {
+                merged.add(start to end)
+            } else if (end.isAfter(merged.last().second)) {
+                merged[merged.lastIndex] = merged.last().first to end
+            }
+        }
+
+        // 对合并后的块施加偏移
+        val offsetBlocks = merged.map { (start, end) ->
+            val alarmStart = start.minusMinutes(offset.start.toLong())
+            val alarmEndRaw = end.plusMinutes(offset.end.toLong())
+            val alarmEnd = if (alarmEndRaw.isBefore(alarmStart)) alarmStart else alarmEndRaw
+            alarmStart to alarmEnd
+        }.sortedBy { it.first }
+
+        // 偏移可能让原本分离的块重叠，需再合并一次
+        val result = mutableListOf<Pair<LocalDateTime, LocalDateTime>>()
+        for ((start, end) in offsetBlocks) {
+            if (result.isEmpty() || start.isAfter(result.last().second)) {
+                result.add(start to end)
+            } else if (end.isAfter(result.last().second)) {
+                result[result.lastIndex] = result.last().first to end
+            }
+        }
+        return result
+    }
+
+    private suspend fun findNextDndAlarmTimes(
+        checkDays: Long,
+        offset: AutoModeOffset
+    ): Pair<LocalDateTime?, LocalDateTime?> {
+        val now = LocalDateTime.now(ZoneId.systemDefault())
+        val blocks = buildOffsetBlocks(checkDays, offset)
 
         var nextStartAlarm: LocalDateTime? = null
         var nextEndAlarm: LocalDateTime? = null
-
-        for (course in courses) {
-            val courseDate = LocalDate.parse(course.date, DATE_FORMATTER)
-            val startDateTime = courseDate.atTime(LocalTime.parse(course.startTime))
-            val endDateTime = courseDate.atTime(LocalTime.parse(course.endTime))
-
-            if (startDateTime.isAfter(now)) {
-                if (nextStartAlarm == null || startDateTime.isBefore(nextStartAlarm)) nextStartAlarm = startDateTime
-            }
-            if (endDateTime.isAfter(now)) {
-                if (nextEndAlarm == null || endDateTime.isBefore(nextEndAlarm)) nextEndAlarm = endDateTime
+        for ((start, end) in blocks) {
+            if (end.isAfter(now)) {
+                if (start.isAfter(now) && (nextStartAlarm == null || start.isBefore(nextStartAlarm))) nextStartAlarm = start
+                if (nextEndAlarm == null || end.isBefore(nextEndAlarm)) nextEndAlarm = end
             }
         }
         return Pair(nextStartAlarm, nextEndAlarm)
     }
 
-    private suspend fun isCurrentlyInDndTime(): Boolean {
+    private suspend fun isCurrentlyInDndTime(checkDays: Long, offset: AutoModeOffset): Boolean {
         val now = LocalDateTime.now(ZoneId.systemDefault())
-        val todayStr = now.toLocalDate().format(DATE_FORMATTER)
-        val courses = widgetRepository.getWidgetCoursesByDateRange(todayStr, todayStr).first()
-            .filter { !it.isSkipped }
-        val nowTime = now.toLocalTime()
-        for (course in courses) {
-            val startTime = LocalTime.parse(course.startTime)
-            val endTime = LocalTime.parse(course.endTime)
-            if (!nowTime.isBefore(startTime) && nowTime.isBefore(endTime)) return true
+        return buildOffsetBlocks(checkDays, offset).any { (start, end) ->
+            !now.isBefore(start) && now.isBefore(end)
         }
-        return false
     }
 
     /**
@@ -144,13 +179,10 @@ class DndSchedulerWorker(
         val triggerTimeMillis = dateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
         // 50001 为开启，50002 为关闭
-        val dndActionValue = if (isStartAction) CourseAlarmReceiver.DND_ACTION_START else CourseAlarmReceiver.DND_ACTION_END
         val requestCode = DND_ALARM_ID_BASE + if (isStartAction) 1 else 2
 
         val intent = Intent(applicationContext, CourseAlarmReceiver::class.java).apply {
-            this.action = "com.xingheyuzhuan.shiguangschedule.ACTION_COURSE_REMIND"
-            putExtra(CourseAlarmReceiver.EXTRA_DND_ACTION, dndActionValue)
-            putExtra(CourseAlarmReceiver.EXTRA_ALARM_SLOT_ID, requestCode)
+            this.action = if (isStartAction) CourseAlarmReceiver.ACTION_DND_START else CourseAlarmReceiver.ACTION_DND_END
         }
 
         val pendingIntent = PendingIntent.getBroadcast(
@@ -167,7 +199,14 @@ class DndSchedulerWorker(
             }
         }
 
-        alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerTimeMillis, pendingIntent)
+        val showIntent = PendingIntent.getActivity(
+            applicationContext,
+            0,
+            Intent(applicationContext, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val alarmClockInfo = AlarmManager.AlarmClockInfo(triggerTimeMillis, showIntent)
+        alarmManager.setAlarmClock(alarmClockInfo, pendingIntent)
         Log.i(TAG, "已调度模式闹钟 [${if(isStartAction) "开启" else "关闭"}]: $dateTime (ID: $requestCode)")
     }
 
@@ -179,7 +218,7 @@ class DndSchedulerWorker(
         listOf(1, 2).forEach { offset ->
             val requestCode = DND_ALARM_ID_BASE + offset
             val intent = Intent(applicationContext, CourseAlarmReceiver::class.java).apply {
-                this.action = "com.xingheyuzhuan.shiguangschedule.ACTION_COURSE_REMIND"
+                this.action = if (offset == 1) CourseAlarmReceiver.ACTION_DND_START else CourseAlarmReceiver.ACTION_DND_END
             }
             val pendingIntent = PendingIntent.getBroadcast(
                 applicationContext,

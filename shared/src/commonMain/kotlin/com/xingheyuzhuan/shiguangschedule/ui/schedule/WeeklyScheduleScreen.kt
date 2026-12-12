@@ -1,12 +1,9 @@
 package com.xingheyuzhuan.shiguangschedule.ui.schedule
 
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
@@ -14,7 +11,6 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -22,16 +18,23 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -47,9 +50,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -59,6 +65,7 @@ import com.xingheyuzhuan.shiguangschedule.data.db.main.CourseTable
 import com.xingheyuzhuan.shiguangschedule.data.model.schedule_style.ScheduleModeProto
 import com.xingheyuzhuan.shiguangschedule.navigation.AddEditCourseChannel
 import com.xingheyuzhuan.shiguangschedule.navigation.PresetCourseData
+import com.xingheyuzhuan.shiguangschedule.ui.components.CalendarDayChip
 import com.xingheyuzhuan.shiguangschedule.ui.components.CourseTablePickerDialog
 import com.xingheyuzhuan.shiguangschedule.ui.components.LocalScaffoldPadding
 import com.xingheyuzhuan.shiguangschedule.ui.components.NavigationBarController
@@ -71,6 +78,7 @@ import com.xingheyuzhuan.shiguangschedule.ui.schedule.components.ScheduleGridVie
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.components.WeekSelectorBottomSheet
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.components.rememberScheduleGridState
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.model.MergedCourseBlock
+import com.xingheyuzhuan.shiguangschedule.ui.schedule.model.ScheduleUiState
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.model.WeeklyScheduleUiState
 import com.xingheyuzhuan.shiguangschedule.ui.theme.LocalIsDarkTheme
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -82,15 +90,20 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 import org.koin.compose.viewmodel.koinViewModel
 import shiguangschedule.shared.generated.resources.Res
+import shiguangschedule.shared.generated.resources.action_cancel
+import shiguangschedule.shared.generated.resources.action_confirm
+import shiguangschedule.shared.generated.resources.action_jump_to_today
+import shiguangschedule.shared.generated.resources.action_next_week
+import shiguangschedule.shared.generated.resources.action_previous_week
+import shiguangschedule.shared.generated.resources.action_select_date
 import shiguangschedule.shared.generated.resources.action_select_table
-import shiguangschedule.shared.generated.resources.arrow_drop_down_24px
+import shiguangschedule.shared.generated.resources.calendar_month_24px
+import shiguangschedule.shared.generated.resources.chevron_right_24px
 import shiguangschedule.shared.generated.resources.format_week_display
-import shiguangschedule.shared.generated.resources.ic_launcher_foreground
 import shiguangschedule.shared.generated.resources.snackbar_add_course_within_semester
 import shiguangschedule.shared.generated.resources.swap_horiz_24px
 import shiguangschedule.shared.generated.resources.title_current_week
@@ -98,27 +111,21 @@ import shiguangschedule.shared.generated.resources.title_semester_not_set
 import shiguangschedule.shared.generated.resources.title_vacation
 import shiguangschedule.shared.generated.resources.title_vacation_until_start
 import kotlin.time.Clock
+import kotlin.time.Instant
 
 private const val INFINITE_PAGER_CENTER = Int.MAX_VALUE / 2
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun WeeklyScheduleScreen(
     onNavigate: (Destination) -> Unit,
     onBack: () -> Unit,
     viewModel: WeeklyScheduleViewModel = koinViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val scheduleUiState by viewModel.scheduleUiState.collectAsStateWithLifecycle()
 
-    val isDataReady = remember(uiState.timeSlots) {
-        uiState.timeSlots.isNotEmpty()
-    }
-
-    Crossfade(
-        targetState = isDataReady,
-        animationSpec = tween(durationMillis = 300),
-        modifier = Modifier.fillMaxSize()
-    ) { ready ->
-        if (!ready) {
+    when (val state = scheduleUiState) {
+        is ScheduleUiState.Loading -> {
             Surface(
                 modifier = Modifier.fillMaxSize(),
                 color = MaterialTheme.colorScheme.background
@@ -127,16 +134,13 @@ fun WeeklyScheduleScreen(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
-                    Image(
-                        painter = painterResource(Res.drawable.ic_launcher_foreground),
-                        contentDescription = null,
-                        modifier = Modifier.size(96.dp)
-                    )
+                    LoadingIndicator(modifier = Modifier.size(48.dp))
                 }
             }
-        } else {
+        }
+        is ScheduleUiState.Ready -> {
             WeeklyScheduleContentLoaded(
-                uiState = uiState,
+                uiState = state.data,
                 viewModel = viewModel,
                 onNavigate = onNavigate,
             )
@@ -144,6 +148,7 @@ fun WeeklyScheduleScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun WeeklyScheduleContentLoaded(
     uiState: WeeklyScheduleUiState,
@@ -154,12 +159,14 @@ private fun WeeklyScheduleContentLoaded(
     LaunchedEffect(isDark) {
         viewModel.updateDarkTheme(isDark)
     }
+    val floatingSession by viewModel.floatingSession.collectAsStateWithLifecycle()
     val today = remember {
         Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
     }
 
     val coroutineScope = rememberCoroutineScope()
     val snackbarMsg = stringResource(Res.string.snackbar_add_course_within_semester)
+    val jumpToTodayLabel = stringResource(Res.string.action_jump_to_today)
 
     val pagerState = rememberPagerState(
         initialPage = INFINITE_PAGER_CENTER,
@@ -188,6 +195,31 @@ private fun WeeklyScheduleContentLoaded(
 
     var showWeekSelector by remember { mutableStateOf(false) }
     var showTableSwitcher by remember { mutableStateOf(false) }
+    var showDatePicker by remember { mutableStateOf(false) }
+
+    /** 按周偏移翻页；第 0 页对应今天所在周。 */
+    fun scrollByWeeks(offset: Int) {
+        val targetPage = (pagerState.currentPage + offset).coerceIn(0, Int.MAX_VALUE - 1)
+        coroutineScope.launch {
+            pagerState.animateScrollToPage(targetPage)
+        }
+    }
+
+    /** 跳转到指定日期所在周的页面。 */
+    fun jumpToDate(date: LocalDate) {
+        val firstDay = DayOfWeek(uiState.firstDayOfWeek)
+        val baseFirstDay = getPreviousOrSameDay(today, firstDay)
+        val targetFirstDay = getPreviousOrSameDay(date, firstDay)
+        val weekOffset = ((targetFirstDay.toEpochDays() - baseFirstDay.toEpochDays()) / 7)
+            .coerceIn(
+                -INFINITE_PAGER_CENTER.toLong(),
+                (Int.MAX_VALUE - 1 - INFINITE_PAGER_CENTER).toLong()
+            )
+            .toInt()
+        coroutineScope.launch {
+            pagerState.animateScrollToPage(INFINITE_PAGER_CENTER + weekOffset)
+        }
+    }
     var isGridHolding by remember { mutableStateOf(false) }
     var selectedBlockForDetail by remember { mutableStateOf<MergedCourseBlock?>(null) }
 
@@ -195,7 +227,7 @@ private fun WeeklyScheduleContentLoaded(
         derivedStateOf { with(ScheduleGridStyleComposed) { uiState.style.toComposedStyle() } }
     }
 
-    val floatingCourse = uiState.floatingCourse
+    val floatingCourse = floatingSession?.course
 
     val floatingDuration by remember(floatingCourse, composedStyle.scheduleMode) {
         derivedStateOf {
@@ -229,7 +261,6 @@ private fun WeeklyScheduleContentLoaded(
     val gridScrollState = rememberScrollState()
 
     val customTextColor = composedStyle.pageTextColor ?: MaterialTheme.colorScheme.onSurface
-    val customSubTextColor = customTextColor.copy(alpha = 0.7f)
 
     val (displayTitle, titleTextColor) = when {
         !uiState.isSemesterSet || uiState.semesterStartDate == null -> {
@@ -281,36 +312,56 @@ private fun WeeklyScheduleContentLoaded(
                 WindowInsetsSides.Top + WindowInsetsSides.Horizontal
             ),
             topBar = {
-                CenterAlignedTopAppBar(
+                TopAppBar(
                     title = {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier
-                                .clickable {
-                                    if (!uiState.isSemesterSet || uiState.semesterStartDate == null) {
-                                        onNavigate(Destination.Settings)
-                                    } else {
-                                        showWeekSelector = true
-                                    }
-                                }
-                                .padding(vertical = 4.dp)
-                        ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = displayTitle,
-                                style = MaterialTheme.typography.titleLarge,
-                                color = titleTextColor
-                            )
-                            Icon(
-                                imageVector = vectorResource(Res.drawable.arrow_drop_down_24px),
-                                contentDescription = null,
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = titleTextColor,
                                 modifier = Modifier
-                                    .size(20.dp)
-                                    .offset(y = (-4).dp),
-                                tint = customSubTextColor
+                                    .clickable {
+                                        if (!uiState.isSemesterSet || uiState.semesterStartDate == null) {
+                                            onNavigate(Destination.Settings)
+                                        } else {
+                                            showWeekSelector = true
+                                        }
+                                    }
+                                    .padding(vertical = 4.dp)
                             )
+                            IconButton(onClick = { scrollByWeeks(-1) }) {
+                                Icon(
+                                    imageVector = vectorResource(Res.drawable.chevron_right_24px),
+                                    contentDescription = stringResource(Res.string.action_previous_week),
+                                    modifier = Modifier.graphicsLayer(rotationZ = 180f),
+                                    tint = customTextColor
+                                )
+                            }
+                            IconButton(onClick = { scrollByWeeks(1) }) {
+                                Icon(
+                                    imageVector = vectorResource(Res.drawable.chevron_right_24px),
+                                    contentDescription = stringResource(Res.string.action_next_week),
+                                    tint = customTextColor
+                                )
+                            }
                         }
                     },
                     actions = {
+                        IconButton(onClick = { showDatePicker = true }) {
+                            Icon(
+                                imageVector = vectorResource(Res.drawable.calendar_month_24px),
+                                contentDescription = stringResource(Res.string.action_select_date),
+                                tint = customTextColor
+                            )
+                        }
+                        IconButton(
+                            onClick = { jumpToDate(today) },
+                            modifier = Modifier.semantics { contentDescription = jumpToTodayLabel }
+                        ) {
+                            CalendarDayChip(modifier = Modifier.size(24.dp), day = today.day)
+                        }
                         IconButton(onClick = { showTableSwitcher = true }) {
                             Icon(
                                 imageVector = vectorResource(Res.drawable.swap_horiz_24px),
@@ -396,7 +447,7 @@ private fun WeeklyScheduleContentLoaded(
                     )
                 }
 
-                val gridActions = remember(uiState, floatingDuration, snackbarMsg) {
+                val gridActions = remember(uiState, floatingSession, floatingDuration, snackbarMsg) {
                     object : ScheduleGridActions {
                         override fun onCourseBlockClicked(block: MergedCourseBlock) {
                             selectedBlockForDetail = block
@@ -565,6 +616,37 @@ private fun WeeklyScheduleContentLoaded(
             },
             onDismissRequest = { showWeekSelector = false }
         )
+    }
+
+    // 日期选择弹窗：确认后跳转到所选日期所在周
+    if (showDatePicker) {
+        val datePickerState = rememberDatePickerState()
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    enabled = datePickerState.selectedDateMillis != null,
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            val selectedDate = Instant.fromEpochMilliseconds(millis)
+                                .toLocalDateTime(TimeZone.UTC)
+                                .date
+                            jumpToDate(selectedDate)
+                        }
+                        showDatePicker = false
+                    }
+                ) {
+                    Text(stringResource(Res.string.action_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text(stringResource(Res.string.action_cancel))
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
     }
 
     // 课表切换弹窗

@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -34,7 +33,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -53,7 +51,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.net.toUri
@@ -62,8 +59,10 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.xingheyuzhuan.shiguangschedule.data.model.AutoControlMode
 import com.xingheyuzhuan.shiguangschedule.ui.components.settingsgroup.SettingsGroupCard
+import com.xingheyuzhuan.shiguangschedule.ui.components.settingsgroup.items.SettingsExpandableRow
 import com.xingheyuzhuan.shiguangschedule.ui.components.settingsgroup.items.SettingsIcon
 import com.xingheyuzhuan.shiguangschedule.ui.components.settingsgroup.items.SettingsRow
+import com.xingheyuzhuan.shiguangschedule.ui.components.settingsgroup.items.SettingsStepperRow
 import com.xingheyuzhuan.shiguangschedule.ui.components.settingsgroup.items.SettingsSwitchRow
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
@@ -74,6 +73,8 @@ import shiguangschedule.shared.generated.resources.action_confirm
 import shiguangschedule.shared.generated.resources.action_go_to_settings
 import shiguangschedule.shared.generated.resources.arrow_back_24px
 import shiguangschedule.shared.generated.resources.chevron_right_24px
+import shiguangschedule.shared.generated.resources.desc_auto_mode_end_delay
+import shiguangschedule.shared.generated.resources.desc_auto_mode_start_advance
 import shiguangschedule.shared.generated.resources.desc_compat_wearable_sync
 import shiguangschedule.shared.generated.resources.dialog_text_dnd_permission
 import shiguangschedule.shared.generated.resources.dialog_text_exact_alarm_permission
@@ -82,9 +83,9 @@ import shiguangschedule.shared.generated.resources.dialog_title_auto_mode_select
 import shiguangschedule.shared.generated.resources.dialog_title_dnd_permission
 import shiguangschedule.shared.generated.resources.dialog_title_exact_alarm_permission
 import shiguangschedule.shared.generated.resources.dialog_title_notification_permission_denied
-import shiguangschedule.shared.generated.resources.dialog_title_set_remind_time
-import shiguangschedule.shared.generated.resources.error_input_empty
-import shiguangschedule.shared.generated.resources.error_input_range
+import shiguangschedule.shared.generated.resources.item_auto_mode_end_delay
+import shiguangschedule.shared.generated.resources.item_auto_mode_start_advance
+import shiguangschedule.shared.generated.resources.item_auto_mode_time_offset
 import shiguangschedule.shared.generated.resources.item_background_and_autostart
 import shiguangschedule.shared.generated.resources.item_compat_wearable_sync
 import shiguangschedule.shared.generated.resources.item_course_reminder
@@ -93,13 +94,12 @@ import shiguangschedule.shared.generated.resources.item_exact_alarm_permission
 import shiguangschedule.shared.generated.resources.item_ignore_battery_optimization
 import shiguangschedule.shared.generated.resources.item_promoted_notifications
 import shiguangschedule.shared.generated.resources.item_remind_time_before
-import shiguangschedule.shared.generated.resources.label_minutes_input
-import shiguangschedule.shared.generated.resources.remind_time_minutes_format
 import shiguangschedule.shared.generated.resources.section_title_general
 import shiguangschedule.shared.generated.resources.section_title_permission
 import shiguangschedule.shared.generated.resources.status_authorized
 import shiguangschedule.shared.generated.resources.status_unauthorized
 import shiguangschedule.shared.generated.resources.title_course_notification_settings
+import shiguangschedule.shared.generated.resources.unit_minute
 
 @Composable
 fun NotificationSettingsScreen(
@@ -113,7 +113,6 @@ fun NotificationSettingsScreen(
     val uiState by viewModel.uiState.collectAsState()
     val permissions by viewModel.permissionsState.collectAsState()
 
-    var showRemindTimeDialog by remember { mutableStateOf(false) }
     var showAutoModeDialog by remember { mutableStateOf(false) }
     var showNotificationPermissionDialog by remember { mutableStateOf(false) }
     var showExactAlarmDialog by remember { mutableStateOf(false) }
@@ -244,19 +243,14 @@ fun NotificationSettingsScreen(
                     }
 
                     item {
-                        SettingsRow(
+                        SettingsStepperRow(
                             title = stringResource(Res.string.item_remind_time_before),
-                            onClick = { showRemindTimeDialog = true },
-                            trailing = {
-                                Text(
-                                    text = stringResource(
-                                        Res.string.remind_time_minutes_format,
-                                        appSettings.remindBeforeMinutes.toString()
-                                    ),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+                            value = appSettings.remindBeforeMinutes,
+                            onValueChange = viewModel::onRemindBeforeMinutesChanged,
+                            minValue = 0,
+                            maxValue = 60,
+                            step = 1,
+                            unit = stringResource(Res.string.unit_minute)
                         )
                     }
 
@@ -272,6 +266,37 @@ fun NotificationSettingsScreen(
                                 )
                             }
                         )
+                    }
+
+                    item {
+                        SettingsExpandableRow(
+                            title = stringResource(Res.string.item_auto_mode_time_offset)
+                        ) {
+                            item {
+                                SettingsStepperRow(
+                                    title = stringResource(Res.string.item_auto_mode_start_advance),
+                                    subtitle = stringResource(Res.string.desc_auto_mode_start_advance),
+                                    value = androidSettings.autoModeOffset.start,
+                                    onValueChange = viewModel::onAutoModeStartOffsetChanged,
+                                    minValue = 0,
+                                    maxValue = 60,
+                                    step = 1,
+                                    unit = stringResource(Res.string.unit_minute)
+                                )
+                            }
+                            item {
+                                SettingsStepperRow(
+                                    title = stringResource(Res.string.item_auto_mode_end_delay),
+                                    subtitle = stringResource(Res.string.desc_auto_mode_end_delay),
+                                    value = androidSettings.autoModeOffset.end,
+                                    onValueChange = viewModel::onAutoModeEndOffsetChanged,
+                                    minValue = 0,
+                                    maxValue = 60,
+                                    step = 1,
+                                    unit = stringResource(Res.string.unit_minute)
+                                )
+                            }
+                        }
                     }
 
                     if (isAndroid16Plus) {
@@ -361,17 +386,6 @@ fun NotificationSettingsScreen(
                 }
 
                 Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
-            }
-
-            if (showRemindTimeDialog) {
-                RemindTimeInputDialog(
-                    initialMinutes = appSettings.remindBeforeMinutes,
-                    onDismiss = { showRemindTimeDialog = false },
-                    onConfirm = {
-                        viewModel.onRemindBeforeMinutesChanged(it)
-                        showRemindTimeDialog = false
-                    }
-                )
             }
 
             if (showAutoModeDialog) {
@@ -477,58 +491,6 @@ private fun PermissionItem(
                 color = if (isGranted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                 fontWeight = FontWeight.SemiBold
             )
-        }
-    )
-}
-
-/** 提前提醒时间输入弹窗，限制范围 0~60 分钟 */
-@Composable
-private fun RemindTimeInputDialog(
-    initialMinutes: Int,
-    onDismiss: () -> Unit,
-    onConfirm: (Int) -> Unit
-) {
-    var text by remember { mutableStateOf(initialMinutes.toString()) }
-
-    val intValue = text.toIntOrNull()
-    val isValid = intValue != null && intValue in 0..60
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.dialog_title_set_remind_time)) },
-        text = {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { input ->
-                    if (input.length <= 3 && input.all { it.isDigit() }) {
-                        text = input
-                    }
-                },
-                label = { Text(stringResource(Res.string.label_minutes_input)) },
-                singleLine = true,
-                isError = !isValid,
-                supportingText = {
-                    when {
-                        text.isEmpty() -> Text(stringResource(Res.string.error_input_empty))
-                        !isValid -> Text(stringResource(Res.string.error_input_range))
-                    }
-                },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        confirmButton = {
-            Button(
-                onClick = { intValue?.let { onConfirm(it) } },
-                enabled = isValid
-            ) {
-                Text(stringResource(Res.string.action_confirm))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(Res.string.action_cancel))
-            }
         }
     )
 }

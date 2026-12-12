@@ -1,6 +1,8 @@
 package com.xingheyuzhuan.shiguangschedule.data.sync
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
 import android.util.Log
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
@@ -62,7 +64,11 @@ class SyncManager(
         // 3. 监听 Android 平台专属配置中与 DND / 通知调度相关的字段
         androidAppSettingsRepository.getSettings()
             .map { settings ->
-                settings.autoControlMode to settings.compatWearableSync
+                listOf(
+                    settings.autoControlMode,
+                    settings.compatWearableSync,
+                    settings.autoModeOffset,
+                )
             }
             .distinctUntilChanged()
             .debounce(300L.milliseconds)
@@ -77,11 +83,25 @@ class SyncManager(
     }
 
     private fun triggerNotificationWorker() {
-        val workRequest = OneTimeWorkRequestBuilder<CourseNotificationWorker>().build()
-        WorkManager.getInstance(appContext).enqueueUniqueWork(
-            "CourseNotificationWorker_Sync_Update",
-            ExistingWorkPolicy.REPLACE,
-            workRequest
-        )
+        enqueueCourseNotificationWorker(appContext)
+    }
+}
+
+/** 重新入队课程提醒 Worker，供 SyncManager 与开机恢复共用。 */
+internal fun enqueueCourseNotificationWorker(context: Context) {
+    val workRequest = OneTimeWorkRequestBuilder<CourseNotificationWorker>().build()
+    WorkManager.getInstance(context).enqueueUniqueWork(
+        "CourseNotificationWorker_Sync_Update",
+        ExistingWorkPolicy.REPLACE,
+        workRequest
+    )
+}
+
+/** 设备重启后重新调度全部闹钟 */
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        enqueueCourseNotificationWorker(context)
+        DndSchedulerWorker.enqueueWork(context)
     }
 }

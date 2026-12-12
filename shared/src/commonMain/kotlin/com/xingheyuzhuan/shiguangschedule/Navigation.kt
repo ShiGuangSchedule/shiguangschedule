@@ -41,6 +41,7 @@ sealed interface Destination : NavKey {
     @Serializable data object LanguageSettings : Destination
     @Serializable data object WidgetStyleSettings : Destination
     @Serializable data object HolidayManagement : Destination
+    @Serializable data object CalendarService : Destination
 
     // --- 动态传参页面 ---
     @Serializable

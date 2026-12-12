@@ -26,6 +26,11 @@ data class MergedCourseBlock(
     val clusterCourses: List<CourseWithWeeks> = emptyList()
 )
 
+data class FloatingSession(
+    val course: CourseWithWeeks,
+    val sourceWeek: Int,
+)
+
 data class WeeklyScheduleUiState(
     val style: ScheduleGridStyle = ScheduleGridStyle(),
     val showWeekends: Boolean = false,
@@ -41,10 +46,14 @@ data class WeeklyScheduleUiState(
     val pagerMondayDate: LocalDate = getTodayLocalDate().startOfWeek(DayOfWeek.MONDAY),
     val currentSectionIndex: Int = -1,
     val daysUntilStart: Long = 0,
-    val floatingCourse: CourseWithWeeks? = null,
-    val floatingSourceWeek: Int? = null,
     val wallpaperPath: String? = null
 )
+
+/** 课表页面唯一对外暴露的状态。 */
+sealed interface ScheduleUiState {
+    data object Loading : ScheduleUiState
+    data class Ready(val data: WeeklyScheduleUiState) : ScheduleUiState
+}
 
 /**
  * 规范化课程坐标的中间对象

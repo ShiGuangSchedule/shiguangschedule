@@ -16,7 +16,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -95,17 +95,10 @@ class TimeScheduleRepository(
     }
 
     /**
-     * 监听作息规则变化触发信号
+     * 监听作息方案相关表的任意变化（time_slots / 绑定 / 组合方案 / 组合规则）。
      */
-    @OptIn(ExperimentalCoroutinesApi::class)
     fun getTimeScheduleFlowByTableId(tableId: String): Flow<Unit> {
-        return courseTimeBindingDao.observeBindingByCourseTableId(tableId).flatMapLatest { binding ->
-            if (binding?.targetType == TargetType.COMBO) {
-                timeTableComboDao.getRulesByComboId(binding.targetId).flatMapLatest { flowOf(Unit) }
-            } else {
-                flowOf(Unit)
-            }
-        }
+        return observeEffectiveTimeSlots(tableId).map { }
     }
 
     /**

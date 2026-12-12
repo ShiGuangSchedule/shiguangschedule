@@ -35,7 +35,6 @@ actual class SecureCrypto {
     }
 
     actual fun encrypt(data: String): CryptoResult? {
-        if (data.isEmpty()) return null
         return try {
             val cipher = Cipher.getInstance(transformation)
             cipher.init(Cipher.ENCRYPT_MODE, getSecretKey())

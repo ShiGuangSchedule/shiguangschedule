@@ -1,26 +1,44 @@
 package com.xingheyuzhuan.shiguangschedule.data.api.webdav
 
-/**
- * WebDAV 基础认证及路径配置
- * @param baseUrl 服务器基准地址
- * @param username 账号
- * @param password 应用独立密码
- * @param rootPath 备份的根路径设置
- */
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.xingheyuzhuan.shiguangschedule.tool.SecureCrypto
+
+/** WebDAV 基础认证及路径配置 */
 data class WebDavConfig(
-    val baseUrl: String,
-    val username: String,
-    val password: SenderPassword,
-    val rootPath: String = "ShiguangSchedule"
+    val baseUrl: String = "",
+    val username: String = "",
+    val password: String = "",
+    val rootPath: String = DEFAULT_ROOT_PATH,
 ) {
-    /**
-     * 自动化处理根路径的斜杠，确保返回的形式
-     * 避免业务层拼接时出现 "//" 或漏掉 "/" 导致 URL 解析失败
-     */
-    fun getCleanRootPath(): String {
-        val trimmed = rootPath.trim().trim('/')
-        return if (trimmed.isEmpty()) "" else "$trimmed/"
+    companion object {
+        const val DEFAULT_ROOT_PATH = "ShiguangSchedule"
+
+        val BASE_URL = stringPreferencesKey("webdav_base_url")
+        val USERNAME = stringPreferencesKey("webdav_username")
+        val ROOT_PATH = stringPreferencesKey("webdav_root_path")
+        val ENCRYPTED_PASSWORD = stringPreferencesKey("webdav_encrypted_pwd")
+        val CRYPTO_IV = stringPreferencesKey("webdav_crypto_iv")
+
+        /**
+         * 从 DataStore 偏好设置还原 WebDAV 配置。
+         * 密码以加密形式存储，解密后填入；缺失或解密失败时对应字段为空字符串，
+         * 云端路径缺失时取默认路径。
+         */
+        fun fromPreferences(prefs: Preferences, crypto: SecureCrypto): WebDavConfig {
+            val encrypted = prefs[ENCRYPTED_PASSWORD]
+            val iv = prefs[CRYPTO_IV]
+            val password = if (!encrypted.isNullOrBlank() && !iv.isNullOrBlank()) {
+                crypto.decrypt(encrypted, iv) ?: ""
+            } else {
+                ""
+            }
+            return WebDavConfig(
+                baseUrl = prefs[BASE_URL] ?: "",
+                username = prefs[USERNAME] ?: "",
+                password = password,
+                rootPath = prefs[ROOT_PATH] ?: DEFAULT_ROOT_PATH,
+            )
+        }
     }
 }
-
-typealias SenderPassword = String

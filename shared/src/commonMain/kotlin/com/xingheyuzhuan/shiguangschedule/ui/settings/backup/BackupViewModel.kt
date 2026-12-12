@@ -46,7 +46,7 @@ import kotlin.random.Random
  * @property baseUrl WebDAV 服务器地址
  * @property username WebDAV 账号用户名
  * @property rootPath 备份文件存储的根目录路径，默认为 "ShiguangSchedule"
- * @property hasSavedPassword 是否已保存密码
+ * @property password 已保存的 WebDAV 明文密码
  * @property isTesting 是否正在执行 WebDAV 连接测试
  * @property isBusy 是否正在执行备份或恢复等耗时异步任务
  * @property testResult 连接或操作的结果状态
@@ -55,7 +55,7 @@ data class BackupUiState(
     val baseUrl: String = "",
     val username: String = "",
     val rootPath: String = "ShiguangSchedule",
-    val hasSavedPassword: Boolean = false,
+    val password: String = "",
     val isTesting: Boolean = false,
     val isBusy: Boolean = false,
     val testResult: TestResult = TestResult.Idle
@@ -84,60 +84,47 @@ class BackupViewModel(
     private val _uiState = MutableStateFlow(BackupUiState())
     val uiState: StateFlow<BackupUiState> = _uiState.asStateFlow()
 
-    private var cachedConfig: WebDavConfig? = null
     private val FIXED_BACKUP_DIR = "Backup"
 
     init {
         // 监听并同步本地存储的 WebDAV 配置变化
         viewModelScope.launch {
             apiConfigRepository.webDavConfigFlow.collectLatest { config ->
-                cachedConfig = config
                 _uiState.update { state ->
                     state.copy(
-                        baseUrl = config?.baseUrl ?: "",
-                        username = config?.username ?: "",
-                        rootPath = config?.rootPath ?: "ShiguangSchedule",
-                        hasSavedPassword = !config?.password.isNullOrBlank()
+                        baseUrl = config.baseUrl,
+                        username = config.username,
+                        rootPath = config.rootPath,
+                        password = config.password,
                     )
                 }
             }
         }
     }
 
-    /**
-     * 测试 WebDAV 服务器连接状况
-     *
-     * 连接成功后会自动持久化保存该配置。
-     *
-     * @param baseUrl 服务器 URL
-     * @param username 用户名
-     * @param pwd 密码（留空时优先使用已缓存的密码）
-     * @param rootPath 备份根路径
-     */
+    /** 用输入框当前值测试 WebDAV 连接，不保存配置。 */
     fun testWebDavConnection(baseUrl: String, username: String, pwd: String, rootPath: String) {
         viewModelScope.launch {
             _uiState.update { it.copy(isTesting = true, testResult = TestResult.Idle) }
-            val finalPassword = if (pwd.isEmpty()) cachedConfig?.password ?: "" else pwd.trim()
-            val processedRootPath = rootPath.trim().removeSuffix("/")
-
-            val testConfig = WebDavConfig(baseUrl.trim(), username.trim(), finalPassword, processedRootPath)
-            val testClient = apiConfigRepository.createWebDavClient(testConfig)
-
-            val isConnected = testClient?.ensureRootDirectoryExists() ?: false
-            testClient?.close()
-
+            val config = WebDavConfig(baseUrl.trim(), username.trim(), pwd.trim(), rootPath.trim().removeSuffix("/"))
+            val client = apiConfigRepository.createWebDavClient(config)
+            val isConnected = client?.ensureRootDirectoryExists() ?: false
+            client?.close()
             if (isConnected) {
-                apiConfigRepository.saveWebDavConfig(testConfig)
                 _uiState.update { it.copy(isTesting = false, testResult = TestResult.Success) }
             } else {
                 val errMsg = getString(Res.string.backup_err_connect_failed)
-                _uiState.update {
-                    it.copy(
-                        isTesting = false,
-                        testResult = TestResult.Error(errMsg)
-                    )
-                }
+                _uiState.update { it.copy(isTesting = false, testResult = TestResult.Error(errMsg)) }
             }
+        }
+    }
+
+    /** 纯保存 WebDAV 配置，不触发连接测试。 */
+    fun saveWebDavConfig(baseUrl: String, username: String, pwd: String, rootPath: String) {
+        viewModelScope.launch {
+            val config = WebDavConfig(baseUrl.trim(), username.trim(), pwd.trim(), rootPath.trim().removeSuffix("/"))
+            apiConfigRepository.saveWebDavConfig(config)
+            _uiState.update { it.copy(testResult = TestResult.Success) }
         }
     }
 

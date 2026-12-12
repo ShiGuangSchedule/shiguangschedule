@@ -5,6 +5,10 @@
     <!-- Common Buttons and Messages -->
     <string name="action_confirm">Confirm</string>
     <string name="action_cancel">Cancel</string>
+    <string name="action_previous_week">Previous week</string>
+    <string name="action_next_week">Next week</string>
+    <string name="action_select_date">Select date</string>
+    <string name="action_jump_to_today">Jump to today</string>
     <string name="a11y_save">Save</string>
     <string name="a11y_delete">Delete</string>
     <string name="a11y_edit">Edit</string>
@@ -104,6 +108,16 @@
         <item>Saturday</item>
         <item>Sunday</item>
     </string-array>
+
+
+    <!-- Numeric units -->
+    <string name="unit_year">yr</string>
+    <string name="unit_month">mo</string>
+    <string name="unit_day">d</string>
+    <string name="unit_hour">h</string>
+    <string name="unit_minute">min</string>
+    <string name="unit_second">s</string>
+    <string name="unit_count">pcs</string>
 
     <!-- Notifications and Alarms -->
     <string name="format_week_display">Wk %1$d</string>
@@ -641,4 +655,41 @@
     <string name="toast_code_not_found">Adapter code not found, please update the school repository first</string>
     <string name="toast_push_success_format">Pushed to %1$d browser extension(s)</string>
     <string name="toast_push_failed_format">Push failed: %1$s</string>
+    <string name="a11y_expand">Expand</string>
+    <string name="a11y_collapse">Collapse</string>
+    <string name="a11y_decrease">Decrease</string>
+    <string name="a11y_increase">Increase</string>
+    <string name="item_auto_mode_time_offset">Auto mode time offset</string>
+    <string name="item_auto_mode_start_advance">Enter mode earlier</string>
+    <string name="desc_auto_mode_start_advance">Minutes before class starts</string>
+    <string name="item_auto_mode_end_delay">Exit mode later</string>
+    <string name="desc_auto_mode_end_delay">Minutes after class ends</string>
+    <string name="title_calendar_service">Calendar Service</string>
+    <string name="section_calendar_tools">Tools</string>
+    <string name="item_export_ics">Export ICS File</string>
+    <string name="desc_export_ics">Export ICS file, tap to generate a file with the specified reminder time</string>
+    <string name="item_write_local_calendar">Write to Local Calendar Account</string>
+    <string name="desc_write_local_calendar">Write the current timetable to the system calendar account</string>
+    <string name="item_caldav_sync">CalDAV Sync</string>
+    <string name="desc_caldav_sync">Upload the current timetable to the CalDAV server</string>
+    <string name="item_caldav_config">CalDAV Settings</string>
+    <string name="desc_caldav_unconfigured">CalDAV server not configured</string>
+    <string name="label_caldav_password">Password</string>
+    <string name="action_test_connection">Test Connection</string>
+    <string name="action_testing">Testing...</string>
+    <string name="toast_caldav_sync_success">CalDAV sync successful</string>
+    <string name="toast_caldav_sync_failed">CalDAV sync failed: %1$s</string>
+    <string name="toast_caldav_test_success">CalDAV connection test successful</string>
+    <string name="toast_caldav_test_failed">CalDAV connection test failed: %1$s</string>
+    <string name="toast_caldav_config_saved">CalDAV settings saved</string>
+    <string name="toast_save_failed">Save failed: %1$s</string>
+    <string name="toast_unknown_error">Unknown error</string>
+    <string name="error_caldav_url_empty">CalDAV server address is empty</string>
+    <string name="error_caldav_url_empty_config">CalDAV server address is empty, please configure and save</string>
+    <string name="error_caldav_upload_failed">Calendar \"%1$s\" upload failed: %2$s</string>
+    <string name="desc_calendar_service_entry">Calendar tools and services</string>
+    <string name="label_calendar_sync_target_local">Local Calendar Account</string>
+    <string name="label_calendar_sync_target_caldav">CalDAV Account</string>
+    <string name="title_sync_service_settings">Sync Service Settings</string>
+    <string name="desc_sync_service_settings">Choose services for automatic sync</string>
 </resources>
