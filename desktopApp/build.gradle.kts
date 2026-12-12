@@ -52,6 +52,7 @@ nucleus.application {
         }
 
         optimization = NativeImageOptimization.SIZE
+        buildArgs.add("-H:IncludeLocales=zh,zh_CN,zh_TW,en")
 
         windows {
             bundleCRuntime = true

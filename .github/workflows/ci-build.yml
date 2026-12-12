@@ -2,13 +2,73 @@ name: CI Build
 
 on:
   workflow_dispatch:
+    inputs:
+      targets:
+        description: '构建目标'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - Android
+          - Windows-amd64
+          - Linux-amd64
+          - Linux-arm64
+          - macOS-arm64
 
 jobs:
   prepare-resources:
     runs-on: ubuntu-latest
+    outputs:
+      build_android: ${{ steps.plan.outputs.build_android }}
+      desktop_matrix: ${{ steps.plan.outputs.desktop_matrix }}
     steps:
       - name: 检出代码 (Checkout)
         uses: actions/checkout@v4
+
+      - name: 计算构建计划
+        id: plan
+        env:
+          TARGETS: ${{ inputs.targets }}
+        run: |
+          WIN='{"os":"windows-latest","arch":"amd64","tasks":":desktopApp:packageGraalvmNsis :desktopApp:packageGraalvmPortable"}'
+          LIN64='{"os":"ubuntu-latest","arch":"amd64","tasks":":desktopApp:packageGraalvmDeb :desktopApp:packageGraalvmRpm :desktopApp:packageGraalvmAppImage"}'
+          LIN_ARM='{"os":"ubuntu-24.04-arm","arch":"arm64","tasks":":desktopApp:packageGraalvmDeb :desktopApp:packageGraalvmRpm :desktopApp:packageGraalvmAppImage"}'
+          MAC='{"os":"macos-latest","arch":"arm64","tasks":":desktopApp:packageGraalvmDmg :desktopApp:packageGraalvmPkg"}'
+
+          case "$TARGETS" in
+            all)
+              ANDROID=true
+              MATRIX="{\"include\":[$WIN,$LIN64,$LIN_ARM,$MAC]}"
+              ;;
+            Android)
+              ANDROID=true
+              MATRIX='{}'
+              ;;
+            Windows-amd64)
+              ANDROID=false
+              MATRIX="{\"include\":[$WIN]}"
+              ;;
+            Linux-amd64)
+              ANDROID=false
+              MATRIX="{\"include\":[$LIN64]}"
+              ;;
+            Linux-arm64)
+              ANDROID=false
+              MATRIX="{\"include\":[$LIN_ARM]}"
+              ;;
+            macOS-arm64)
+              ANDROID=false
+              MATRIX="{\"include\":[$MAC]}"
+              ;;
+            *)
+              echo "未知构建目标: $TARGETS" >&2
+              exit 1
+              ;;
+          esac
+          echo "本次构建目标: $TARGETS"
+          echo "build_android=$ANDROID" >> "$GITHUB_OUTPUT"
+          echo "desktop_matrix=$MATRIX" >> "$GITHUB_OUTPUT"
 
       - name: 清理索引和资源目标目录
         run: |
@@ -61,12 +121,17 @@ jobs:
           cd ${{ github.workspace }}
           rm -rf $TEMP_CLONE_DIR
 
+      - name: 设置 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       - name: 生成贡献者数据 (Contributors)
         run: |
-          sudo apt-get update
-          sudo apt-get install -y curl jq webp
-          chmod +x .github/scripts/build_contributors.sh
-          .github/scripts/build_contributors.sh
+          python -m pip install --quiet pillow
+          python .github/scripts/build_contributors.py
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: 打包资源 (tar)
         run: |
@@ -85,6 +150,7 @@ jobs:
 
   build-android:
     needs: prepare-resources
+    if: needs.prepare-resources.outputs.build_android == 'true'
     runs-on: ubuntu-latest
     environment: Release-Signing
     steps:
@@ -146,78 +212,33 @@ jobs:
 
   build-desktop:
     needs: prepare-resources
+    if: needs.prepare-resources.outputs.desktop_matrix != '{}'
+    timeout-minutes: 60
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            artifact_name: desktop-linux
-            output_glob: |
-              desktopApp/build/compose/binaries/main-release/deb/*.deb
-              desktopApp/build/compose/binaries/main-release/rpm/*.rpm
-          - os: windows-latest
-            artifact_name: desktop-windows
-            output_glob: |
-              desktopApp/build/compose/binaries/main-release/exe/*.exe
-              desktopApp/build/compose/binaries/main-release/msi/*.msi
-          - os: macos-latest
-            artifact_name: desktop-macos
-            output_glob: |
-              desktopApp/build/compose/binaries/main-release/dmg/*.dmg
-              desktopApp/build/compose/binaries/main-release/pkg/*.pkg
-
+      matrix: ${{ fromJSON(needs.prepare-resources.outputs.desktop_matrix) }}
     runs-on: ${{ matrix.os }}
-
     steps:
-      - name: 检出代码 (Checkout)
-        uses: actions/checkout@v4
-
-      - name: 下载共享资源
-        uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
         with:
           name: shared-assets
           path: .
-
-      - name: 解压共享资源
-        shell: bash
+      - shell: bash
         run: |
           tar -xzf shared-assets.tar.gz
           rm -f shared-assets.tar.gz
-          echo "===== 解压后 shared/assets ====="
-          find shared/assets -maxdepth 3 -type d
-          echo "===== 解压后 contributors_data ====="
-          find shared/src/commonMain/composeResources/files/contributors_data -maxdepth 2 -type d
-
-      - name: 设置 JDK 21
-        uses: actions/setup-java@v4
+      - uses: NucleusFramework/Nucleus/.github/actions/setup-nucleus@main
         with:
-          distribution: temurin
           java-version: '21'
-
-      - name: 设置 Gradle 缓存
-        uses: actions/cache@v4
+          graalvm: 'true'
+          setup-gradle: 'true'
+      - shell: bash
+        run: ./gradlew ${{ matrix.tasks }} --stacktrace --no-daemon
+      - uses: actions/upload-artifact@v4
         with:
+          name: desktop-${{ runner.os }}-${{ matrix.arch }}
           path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle', '**/*.gradle.kts', '**/gradle-wrapper.properties', '**/libs.versions.toml') }}
-          restore-keys: |
-            ${{ runner.os }}-gradle-
-
-      - name: 构建桌面安装包
-        shell: bash
-        run: |
-          if [ "$RUNNER_OS" = "Windows" ]; then
-            ./gradlew.bat renameDesktopPackage --no-configuration-cache --stacktrace
-          else
-            chmod +x ./gradlew
-            ./gradlew renameDesktopPackage --no-configuration-cache --stacktrace
-          fi
-
-      - name: 上传桌面产物
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.artifact_name }}
-          path: ${{ matrix.output_glob }}
+            desktopApp/build/compose/binaries/**/graalvm-*/**
+            !desktopApp/build/compose/binaries/**/graalvm-app/**
           if-no-files-found: error
-          retention-days: 7

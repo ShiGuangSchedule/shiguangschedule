@@ -76,9 +76,10 @@ jobs:
             // 不在此列表中的 artifact(如 shared-assets 资源包)不会被下载或发布。
             const expectedArtifacts = [
               'app-release-apk',
-              'desktop-linux',
-              'desktop-windows',
-              'desktop-macos',
+              'desktop-Linux-amd64',
+              'desktop-Linux-arm64',
+              'desktop-Windows-amd64',
+              'desktop-macOS-arm64',
             ];
 
             // true  = 任一平台缺失即失败(全平台一致发布)
@@ -241,6 +242,8 @@ jobs:
               -name "*.rpm" -o \
               -name "*.exe" -o \
               -name "*.msi" -o \
+              -name "*.AppImage" -o \
+              -name "*.zip" -o \
               -name "*.dmg" -o \
               -name "*.pkg" \
             \) | sort)
