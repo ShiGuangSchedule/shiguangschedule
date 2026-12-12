@@ -5,6 +5,10 @@
     <!-- 通用按钮和提示信息 -->
     <string name="action_confirm">确定</string>
     <string name="action_cancel">取消</string>
+    <string name="action_previous_week">上一周</string>
+    <string name="action_next_week">下一周</string>
+    <string name="action_select_date">选择日期</string>
+    <string name="action_jump_to_today">回到今天</string>
     <string name="a11y_save">保存</string>
     <string name="a11y_delete">删除</string>
     <string name="a11y_edit">编辑</string>
@@ -96,7 +100,7 @@
     <string name="label_courses_overlap">%1$d门重叠</string>
     <string name="course_time_sections_count">(%1$s节)</string>
     <string name="title_select_week">选择周次</string>
-    <string name="title_current_week">第 %1$s 周</string>
+    <string name="title_current_week">第%1$s周</string>
     <string name="title_vacation">假期中</string>
     <string name="status_semester_ended">学期已结束 %1$d 天</string>
     <string name="status_week_calc_error">周次计算错误</string>

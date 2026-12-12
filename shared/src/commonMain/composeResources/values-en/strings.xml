@@ -5,6 +5,10 @@
     <!-- Common Buttons and Messages -->
     <string name="action_confirm">Confirm</string>
     <string name="action_cancel">Cancel</string>
+    <string name="action_previous_week">Previous week</string>
+    <string name="action_next_week">Next week</string>
+    <string name="action_select_date">Select date</string>
+    <string name="action_jump_to_today">Jump to today</string>
     <string name="a11y_save">Save</string>
     <string name="a11y_delete">Delete</string>
     <string name="a11y_edit">Edit</string>
