@@ -13,7 +13,6 @@ on:
           - Android
           - Windows-amd64
           - Linux-amd64
-          - Linux-arm64
           - macOS-arm64
 
 jobs:
@@ -33,13 +32,12 @@ jobs:
         run: |
           WIN='{"os":"windows-latest","arch":"amd64","tasks":":desktopApp:packageGraalvmNsis :desktopApp:packageGraalvmPortable"}'
           LIN64='{"os":"ubuntu-latest","arch":"amd64","tasks":":desktopApp:packageGraalvmDeb :desktopApp:packageGraalvmRpm :desktopApp:packageGraalvmAppImage"}'
-          LIN_ARM='{"os":"ubuntu-24.04-arm","arch":"arm64","tasks":":desktopApp:packageGraalvmDeb :desktopApp:packageGraalvmRpm :desktopApp:packageGraalvmAppImage"}'
-          MAC='{"os":"macos-latest","arch":"arm64","tasks":":desktopApp:packageGraalvmDmg :desktopApp:packageGraalvmPkg"}'
+          MAC='{"os":"macos-latest","arch":"arm64","tasks":":desktopApp:packageGraalvmDmg"}'
 
           case "$TARGETS" in
             all)
               ANDROID=true
-              MATRIX="{\"include\":[$WIN,$LIN64,$LIN_ARM,$MAC]}"
+              MATRIX="{\"include\":[$WIN,$LIN64,$MAC]}"
               ;;
             Android)
               ANDROID=true
@@ -52,10 +50,6 @@ jobs:
             Linux-amd64)
               ANDROID=false
               MATRIX="{\"include\":[$LIN64]}"
-              ;;
-            Linux-arm64)
-              ANDROID=false
-              MATRIX="{\"include\":[$LIN_ARM]}"
               ;;
             macOS-arm64)
               ANDROID=false

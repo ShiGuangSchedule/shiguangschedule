@@ -77,7 +77,6 @@ jobs:
             const expectedArtifacts = [
               'app-release-apk',
               'desktop-Linux-amd64',
-              'desktop-Linux-arm64',
               'desktop-Windows-amd64',
               'desktop-macOS-arm64',
             ];
