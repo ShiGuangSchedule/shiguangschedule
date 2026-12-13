@@ -1,28 +1,36 @@
 package com.xingheyuzhuan.shiguangschedule.data.api.network
 
+import com.squareup.wire.ProtoAdapter
+import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonObject
+import kotlin.io.encoding.Base64
 
 /**
- * 桌面端与浏览器插件通信的统一数据信封
+ * JSON-RPC 2.0 通知信封。
+ * method 为动作名，params.payload 为 protobuf 数据的 base64 文本。
  */
 @Serializable
-data class ExtensionBridgeMessage(
-    /** 消息唯一标识 */
-    val id: String = "",
-
-    /** 业务动作类型 */
-    val action: String,
-
-    /** 双向鉴权密钥 */
-    val apiKey: String? = null,
-
-    /** 业务数据载体 */
-    val payload: JsonObject? = null,
-
-    /** 状态码（默认 200） */
-    val code: Int = 200,
-
-    /** 附加提示或错误信息 */
-    val message: String? = null
+data class RpcNotification(
+    @EncodeDefault val jsonrpc: String = "2.0",
+    val method: String,
+    val params: RpcParams? = null
 )
+
+/** 通知参数，payload 为 protobuf 二进制的 base64 文本 */
+@Serializable
+data class RpcParams(
+    val payload: String? = null
+)
+
+/** 构造携带 payload 的通知 */
+fun rpcNotification(method: String, payloadBase64: String): RpcNotification =
+    RpcNotification(method = method, params = RpcParams(payload = payloadBase64))
+
+/** protobuf 消息与 base64 文本的互转 */
+object ProtoCodec {
+    fun <T> encode(message: T, adapter: ProtoAdapter<T>): String =
+        Base64.encode(adapter.encode(message))
+
+    fun <T> decode(payload: String, adapter: ProtoAdapter<T>): T =
+        adapter.decode(Base64.decode(payload))
+}
