@@ -692,4 +692,19 @@
     <string name="label_calendar_sync_target_caldav">CalDAV Account</string>
     <string name="title_sync_service_settings">Sync Service Settings</string>
     <string name="desc_sync_service_settings">Choose services for automatic sync</string>
+    <string name="a11y_browser_extension">Extension</string>
+    <string name="a11y_close">Close</string>
+    <string name="title_shiguang_extension">ShiGuang Extension</string>
+    <string name="desc_browser_extension_intro">A browser extension for ShiGuang, built with WXT.</string>
+    <string name="desc_browser_extension_feature_export">Run academic-affairs adapter scripts in the browser, parse timetable data, then export to a local JSON file or push to the ShiGuang desktop app.</string>
+    <string name="desc_browser_extension_feature_dev">Write and debug adapter scripts, and preview results right away, without setting up a desktop app environment.</string>
+    <string name="title_install_to_chrome">Install to Chrome</string>
+    <string name="desc_install_chrome">For Google Chrome</string>
+    <string name="title_install_to_edge">Install to Edge</string>
+    <string name="desc_install_edge">For Microsoft Edge</string>
+    <string name="title_install_to_firefox">Install to Firefox</string>
+    <string name="desc_install_firefox">For Mozilla Firefox</string>
+    <string name="title_download_package">Download package</string>
+    <string name="desc_download_package">Get the extension package from GitHub Releases</string>
+
 </resources>

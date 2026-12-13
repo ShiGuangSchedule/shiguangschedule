@@ -72,11 +72,20 @@ class NetworkEngine {
         return synchronized(sessions) { sessions.size }
     }
 
+    /** 向单个会话发送 JSON-RPC 通知 */
+    suspend fun sendToSession(session: DefaultWebSocketSession, notification: RpcNotification) {
+        try {
+            session.send(Frame.Text(jsonConfig.encodeToString(notification)))
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
     /**
-     * 向指定路径广播消息
+     * 向指定路径广播 JSON-RPC 通知
      */
-    suspend fun broadcastToPath(path: String, message: ExtensionBridgeMessage) {
-        val jsonPayload = jsonConfig.encodeToString(message)
+    suspend fun broadcastToPath(path: String, notification: RpcNotification) {
+        val jsonPayload = jsonConfig.encodeToString(notification)
 
         val sessionsSnapshot = routeSessions[path]?.let { sessions ->
             synchronized(sessions) {
@@ -88,7 +97,7 @@ class NetworkEngine {
             try {
                 session.send(Frame.Text(jsonPayload))
             } catch (e: Exception) {
-                // 发送失败的会话已断开，同时从在线列表里移除
+                // 移除已断开的会话
                 routeSessions[path]?.remove(session)
                 e.printStackTrace()
             }

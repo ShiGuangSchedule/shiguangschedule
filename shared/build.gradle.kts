@@ -166,6 +166,9 @@ wire {
     sourcePath {
         srcDir("src/commonMain/proto")
     }
+    sourcePath {
+        srcDir("src/jvmMain/proto")
+    }
 
     kotlin {
         escapeKotlinKeywords = true

@@ -692,4 +692,19 @@
     <string name="label_calendar_sync_target_caldav">CalDAV 帳號</string>
     <string name="title_sync_service_settings">同步服務設定</string>
     <string name="desc_sync_service_settings">選擇自動同步的目標服務</string>
+    <string name="a11y_browser_extension">擴充功能</string>
+    <string name="a11y_close">關閉</string>
+    <string name="title_shiguang_extension">拾光擴充功能</string>
+    <string name="desc_browser_extension_intro">拾光專案的瀏覽器擴充功能，基於 WXT 開發。</string>
+    <string name="desc_browser_extension_feature_export">在瀏覽器中執行教務適配指令碼、解析課表資料，可將結果匯出為本機 JSON 檔，或推送至拾光桌面應用程式。</string>
+    <string name="desc_browser_extension_feature_dev">無需搭建桌面應用程式環境，即可編寫與偵錯適配指令碼，快速預覽適配效果。</string>
+    <string name="title_install_to_chrome">安裝到 Chrome</string>
+    <string name="desc_install_chrome">適用於 Google Chrome 瀏覽器</string>
+    <string name="title_install_to_edge">安裝到 Edge</string>
+    <string name="desc_install_edge">適用於 Microsoft Edge 瀏覽器</string>
+    <string name="title_install_to_firefox">安裝到 Firefox</string>
+    <string name="desc_install_firefox">適用於 Mozilla Firefox 瀏覽器</string>
+    <string name="title_download_package">下載安裝包</string>
+    <string name="desc_download_package">從 GitHub Releases 取得擴充功能安裝包</string>
+
 </resources>
