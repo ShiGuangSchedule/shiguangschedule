@@ -19,9 +19,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -48,6 +50,7 @@ import com.xingheyuzhuan.shiguangschedule.data.di.AppStorage
 import com.xingheyuzhuan.shiguangschedule.data.di.TargetPlatform
 import com.xingheyuzhuan.shiguangschedule.data.di.isPlatformSupported
 import com.xingheyuzhuan.shiguangschedule.service.DesktopAppController
+import com.xingheyuzhuan.shiguangschedule.ui.components.BrowserExtensionDetailsDialog
 import com.xingheyuzhuan.shiguangschedule.ui.settings.SettingsViewModel
 import com.xingheyuzhuan.shiguangschedule.ui.settings.additional.PlatformLocaleManager
 import com.xingheyuzhuan.shiguangschedule.ui.theme.ShiguangScheduleTheme
@@ -56,12 +59,14 @@ import dev.nucleusframework.application.DecoratedWindow
 import dev.nucleusframework.application.NucleusBackend
 import dev.nucleusframework.application.nucleusApplication
 import dev.nucleusframework.autolaunch.AutoLaunch
+import dev.nucleusframework.window.DecoratedWindowDefaults
 import dev.nucleusframework.window.LocalWindowChromeInsets
 import dev.nucleusframework.window.WindowAppearance
 import dev.nucleusframework.window.WindowAppearanceMode
 import dev.nucleusframework.window.WindowBackground
 import dev.nucleusframework.window.WindowControls
 import dev.nucleusframework.window.WindowScaffold
+import dev.nucleusframework.window.styling.LocalTitleBarStyle
 import dev.nucleusframework.window.windowDragArea
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
@@ -75,8 +80,10 @@ import org.koin.core.annotation.Module
 import org.koin.core.context.GlobalContext
 import org.koin.plugin.module.dsl.startKoin
 import shiguangschedule.shared.generated.resources.Res
+import shiguangschedule.shared.generated.resources.a11y_browser_extension
 import shiguangschedule.shared.generated.resources.app_name
 import shiguangschedule.shared.generated.resources.build_24px
+import shiguangschedule.shared.generated.resources.extension_24px
 import shiguangschedule.shared.generated.resources.ic_launcher_foreground
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -117,6 +124,7 @@ fun main(args: Array<String>) {
     nucleusApplication(backend = NucleusBackend.Tao) {
         var fatalError by remember { mutableStateOf<String?>(null) }
         var showMainWindow by remember { mutableStateOf(!startedAtLogin) }
+        var showBrowserExtensionDialog by remember { mutableStateOf(false) }
 
         val desktopAppStorage = GlobalContext.get().get<AppStorage>()
         val windowStateFile = windowStateFile(desktopAppStorage)
@@ -301,9 +309,35 @@ fun main(args: Array<String>) {
                                 )
                             }
 
-                            WindowControls(
-                                modifier = Modifier.align(Alignment.CenterEnd)
-                            )
+                            Row(
+                                modifier = Modifier.align(Alignment.CenterEnd),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                IconButton(
+                                    onClick = { showBrowserExtensionDialog = true }
+                                ) {
+                                    Icon(
+                                        imageVector = vectorResource(Res.drawable.extension_24px),
+                                        contentDescription = stringResource(Res.string.a11y_browser_extension),
+                                        tint = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                if (!isPlatformSupported(TargetPlatform.MACOS)) {
+                                    val baseStyle = if (isDark) {
+                                        DecoratedWindowDefaults.darkTitleBarStyle()
+                                    } else {
+                                        DecoratedWindowDefaults.lightTitleBarStyle()
+                                    }
+                                    val windowControlsStyle = baseStyle.copy(
+                                        colors = baseStyle.colors.copy(
+                                            controlButtonIconColor = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    )
+                                    CompositionLocalProvider(LocalTitleBarStyle provides windowControlsStyle) {
+                                        WindowControls()
+                                    }
+                                }
+                            }
                         }
                     },
                 ) { contentPadding ->
@@ -330,6 +364,12 @@ fun main(args: Array<String>) {
                         } else {
                             App()
                         }
+                    }
+
+                    if (showBrowserExtensionDialog) {
+                        BrowserExtensionDetailsDialog(
+                            onDismissRequest = { showBrowserExtensionDialog = false }
+                        )
                     }
 
                     Popup(

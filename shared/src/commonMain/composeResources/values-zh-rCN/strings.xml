@@ -42,6 +42,7 @@
     <string name="a11y_collapse">收起</string>
     <string name="a11y_decrease">减少</string>
     <string name="a11y_increase">增加</string>
+    <string name="a11y_close">关闭</string>
 
     <!-- 主界面及今日课表 -->
     <string name="nav_today_schedule">今日课表</string>
@@ -703,5 +704,20 @@
     <string name="label_calendar_sync_target_caldav">CalDAV 账户</string>
     <string name="title_sync_service_settings">同步服务设置</string>
     <string name="desc_sync_service_settings">选择自动同步的目标服务</string>
+
+    <!-- 浏览器扩展详情弹窗 -->
+    <string name="a11y_browser_extension">扩展</string>
+    <string name="title_shiguang_extension">拾光扩展</string>
+    <string name="desc_browser_extension_intro">拾光项目的浏览器扩展，基于 WXT 开发。</string>
+    <string name="desc_browser_extension_feature_export">在浏览器中运行教务适配脚本、解析课表数据，可将结果导出为本地 JSON 文件，或推送至拾光桌面应用。</string>
+    <string name="desc_browser_extension_feature_dev">无需搭建桌面应用环境，即可编写和调试适配脚本，快速预览适配效果。</string>
+    <string name="title_install_to_chrome">安装到 Chrome</string>
+    <string name="desc_install_chrome">适用于 Google Chrome 浏览器</string>
+    <string name="title_install_to_edge">安装到 Edge</string>
+    <string name="desc_install_edge">适用于 Microsoft Edge 浏览器</string>
+    <string name="title_install_to_firefox">安装到 Firefox</string>
+    <string name="desc_install_firefox">适用于 Mozilla Firefox 浏览器</string>
+    <string name="title_download_package">下载安装包</string>
+    <string name="desc_download_package">从 GitHub Releases 获取扩展安装包</string>
 
 </resources>
