@@ -234,7 +234,9 @@ jobs:
           graalvm: 'true'
           setup-gradle: 'true'
       - shell: bash
-        run: ./gradlew ${{ matrix.tasks }} --stacktrace --no-daemon
+        run: |
+          chmod +x ./gradlew
+          ./gradlew ${{ matrix.tasks }} --stacktrace --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ runner.os }}-${{ matrix.arch }}
