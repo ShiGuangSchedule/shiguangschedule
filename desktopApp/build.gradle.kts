@@ -115,6 +115,7 @@ nucleus.application {
 
         linux {
             iconFile.set(project.file("icons/ic_launcher.png"))
+            debMaintainer = "XingHeYuZhuan <GH_XingHeYuZhuan@qq.com>"
         }
     }
 }

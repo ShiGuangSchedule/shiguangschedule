@@ -24,7 +24,7 @@ jobs:
       desktop_matrix: ${{ steps.plan.outputs.desktop_matrix }}
     steps:
       - name: 检出代码 (Checkout)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: 计算构建计划
         id: plan
@@ -122,7 +122,7 @@ jobs:
           rm -rf $TEMP_CLONE_DIR
 
       - name: 设置 Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
@@ -142,7 +142,7 @@ jobs:
           ls -lh shared-assets.tar.gz
 
       - name: 上传资源 artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: shared-assets
           path: shared-assets.tar.gz
@@ -155,10 +155,10 @@ jobs:
     environment: Release-Signing
     steps:
       - name: 检出代码 (Checkout)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: 下载共享资源
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: shared-assets
           path: .
@@ -174,13 +174,13 @@ jobs:
           find shared/src/commonMain/composeResources/files/contributors_data -maxdepth 2 -type d
 
       - name: 设置 JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
 
       - name: 设置 Gradle 缓存
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.gradle/caches
@@ -204,7 +204,7 @@ jobs:
             --stacktrace
 
       - name: 上传 APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: app-release-apk
           path: androidApp/build/outputs/apk/release/*.apk
@@ -219,8 +219,8 @@ jobs:
       matrix: ${{ fromJSON(needs.prepare-resources.outputs.desktop_matrix) }}
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: shared-assets
           path: .
@@ -237,7 +237,7 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew ${{ matrix.tasks }} --stacktrace --no-daemon
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: desktop-${{ runner.os }}-${{ matrix.arch }}
           path: |
