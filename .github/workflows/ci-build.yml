@@ -18,54 +18,64 @@ on:
           - macos-arm64
 
 jobs:
-  prepare-resources:
-    uses: ./.github/workflows/_prepare-resources.yml
-    secrets: inherit
+  # 计算本次要构建哪些平台，
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      android: ${{ steps.decide.outputs.android }}
+      windows_x64: ${{ steps.decide.outputs.windows_x64 }}
+      windows_arm64: ${{ steps.decide.outputs.windows_arm64 }}
+      linux_x64: ${{ steps.decide.outputs.linux_x64 }}
+      linux_arm64: ${{ steps.decide.outputs.linux_arm64 }}
+      macos_arm64: ${{ steps.decide.outputs.macos_arm64 }}
+    steps:
+      - id: decide
+        run: |
+          T="${{ inputs.targets }}"
+          echo "### 构建计划" >> $GITHUB_STEP_SUMMARY
+          echo "targets = [$T]" >> $GITHUB_STEP_SUMMARY
+          should_build() {
+            if [ "$T" = "$1" ] || [ "$T" = "all" ] || [ -z "$T" ]; then echo true; else echo false; fi
+          }
+          echo "android=$(should_build Android)" >> $GITHUB_OUTPUT
+          echo "windows_x64=$(should_build Windows-amd64)" >> $GITHUB_OUTPUT
+          echo "windows_arm64=$(should_build Windows-arm64)" >> $GITHUB_OUTPUT
+          echo "linux_x64=$(should_build Linux-amd64)" >> $GITHUB_OUTPUT
+          echo "linux_arm64=$(should_build Linux-arm64)" >> $GITHUB_OUTPUT
+          echo "macos_arm64=$(should_build macos-arm64)" >> $GITHUB_OUTPUT
 
   android:
-    needs: prepare-resources
-    if: ${{ inputs.targets == 'all' || inputs.targets == 'Android' }}
+    needs: plan
+    if: needs.plan.outputs.android == 'true'
     uses: ./.github/workflows/build-android.yml
-    with:
-      skip-resources: true
     secrets: inherit
 
   windows-x64:
-    needs: prepare-resources
-    if: ${{ inputs.targets == 'all' || inputs.targets == 'Windows-amd64' }}
+    needs: plan
+    if: needs.plan.outputs.windows_x64 == 'true'
     uses: ./.github/workflows/build-windows-x64.yml
-    with:
-      skip-resources: true
     secrets: inherit
 
   windows-arm64:
-    needs: prepare-resources
-    if: ${{ inputs.targets == 'all' || inputs.targets == 'Windows-arm64' }}
+    needs: plan
+    if: needs.plan.outputs.windows_arm64 == 'true'
     uses: ./.github/workflows/build-windows-arm64.yml
-    with:
-      skip-resources: true
     secrets: inherit
 
   linux-x64:
-    needs: prepare-resources
-    if: ${{ inputs.targets == 'all' || inputs.targets == 'Linux-amd64' }}
+    needs: plan
+    if: needs.plan.outputs.linux_x64 == 'true'
     uses: ./.github/workflows/build-linux-x64.yml
-    with:
-      skip-resources: true
     secrets: inherit
 
   linux-arm64:
-    needs: prepare-resources
-    if: ${{ inputs.targets == 'all' || inputs.targets == 'Linux-arm64' }}
+    needs: plan
+    if: needs.plan.outputs.linux_arm64 == 'true'
     uses: ./.github/workflows/build-linux-arm64.yml
-    with:
-      skip-resources: true
     secrets: inherit
 
   macos-arm64:
-    needs: prepare-resources
-    if: ${{ inputs.targets == 'all' || inputs.targets == 'macos-arm64' }}
+    needs: plan
+    if: needs.plan.outputs.macos_arm64 == 'true'
     uses: ./.github/workflows/build-macos-arm64.yml
-    with:
-      skip-resources: true
     secrets: inherit
