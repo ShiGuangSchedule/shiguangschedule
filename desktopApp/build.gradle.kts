@@ -11,7 +11,7 @@ plugins {
 }
 
 kotlin {
-    jvmToolchain(21)
+    jvmToolchain(25)
 }
 
 val appVersion = "2.2.0"
