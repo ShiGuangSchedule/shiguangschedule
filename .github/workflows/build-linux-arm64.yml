@@ -39,12 +39,12 @@ jobs:
       - uses: NucleusFramework/Nucleus/.github/actions/setup-nucleus@main
         with:
           java-version: '25'
-          graalvm: 'true'
+          graalvm: 'false'
           setup-gradle: 'true'
       - shell: bash
         run: |
           chmod +x ./gradlew
-          ./gradlew :desktopApp:packageGraalvmNativeDistributionForCurrentOS --stacktrace --no-daemon
+          ./gradlew :desktopApp:packageDistributionForCurrentOS --stacktrace --no-daemon
       - uses: actions/upload-artifact@v7
         with:
           name: desktop-Linux-arm64
