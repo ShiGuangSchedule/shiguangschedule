@@ -12,235 +12,60 @@ on:
           - all
           - Android
           - Windows-amd64
+          - Windows-arm64
           - Linux-amd64
           - Linux-arm64
-          - macOS-arm64
+          - macos-arm64
 
 jobs:
   prepare-resources:
-    runs-on: ubuntu-latest
-    outputs:
-      build_android: ${{ steps.plan.outputs.build_android }}
-      desktop_matrix: ${{ steps.plan.outputs.desktop_matrix }}
-    steps:
-      - name: 检出代码 (Checkout)
-        uses: actions/checkout@v4
+    uses: ./.github/workflows/_prepare-resources.yml
+    secrets: inherit
 
-      - name: 计算构建计划
-        id: plan
-        env:
-          TARGETS: ${{ inputs.targets }}
-        run: |
-          WIN='{"os":"windows-latest","arch":"amd64","tasks":":desktopApp:packageGraalvmNsis :desktopApp:packageGraalvmPortable"}'
-          LIN64='{"os":"ubuntu-latest","arch":"amd64","tasks":":desktopApp:packageGraalvmDeb :desktopApp:packageGraalvmRpm :desktopApp:packageGraalvmAppImage"}'
-          LIN_ARM='{"os":"ubuntu-24.04-arm","arch":"arm64","tasks":":desktopApp:packageGraalvmDeb :desktopApp:packageGraalvmRpm :desktopApp:packageGraalvmAppImage"}'
-          MAC='{"os":"macos-latest","arch":"arm64","tasks":":desktopApp:packageGraalvmDmg :desktopApp:packageGraalvmPkg"}'
-
-          case "$TARGETS" in
-            all)
-              ANDROID=true
-              MATRIX="{\"include\":[$WIN,$LIN64,$LIN_ARM,$MAC]}"
-              ;;
-            Android)
-              ANDROID=true
-              MATRIX='{}'
-              ;;
-            Windows-amd64)
-              ANDROID=false
-              MATRIX="{\"include\":[$WIN]}"
-              ;;
-            Linux-amd64)
-              ANDROID=false
-              MATRIX="{\"include\":[$LIN64]}"
-              ;;
-            Linux-arm64)
-              ANDROID=false
-              MATRIX="{\"include\":[$LIN_ARM]}"
-              ;;
-            macOS-arm64)
-              ANDROID=false
-              MATRIX="{\"include\":[$MAC]}"
-              ;;
-            *)
-              echo "未知构建目标: $TARGETS" >&2
-              exit 1
-              ;;
-          esac
-          echo "本次构建目标: $TARGETS"
-          echo "build_android=$ANDROID" >> "$GITHUB_OUTPUT"
-          echo "desktop_matrix=$MATRIX" >> "$GITHUB_OUTPUT"
-
-      - name: 清理索引和资源目标目录
-        run: |
-          rm -rf shared/assets/offline_repo/index
-          rm -rf shared/assets/offline_repo/schools
-          mkdir -p shared/assets/offline_repo/index
-          mkdir -p shared/assets/offline_repo/schools
-
-      - name: 克隆索引文件 (school_index.pb)
-        run: |
-          INDEX_PATH="shared/assets/offline_repo/index"
-          REPO_URL="https://${{ secrets.GITHUB_TOKEN }}@github.com/ShiGuangSchedule/shiguang_warehouse.git"
-
-          TEMP_CLONE_DIR=$(mktemp -d)
-          git clone --depth 1 --branch index-pb-release $REPO_URL $TEMP_CLONE_DIR
-
-          if [ -f $TEMP_CLONE_DIR/school_index.pb ]; then
-            mv $TEMP_CLONE_DIR/school_index.pb $INDEX_PATH/
-            echo "school_index.pb 成功下载到 $INDEX_PATH/"
-          else
-            echo "错误：未在 index-pb-release 分支中找到 school_index.pb"
-            exit 1
-          fi
-
-          rm -rf $TEMP_CLONE_DIR
-
-      - name: 克隆 resources 并清理 adapters.yaml
-        run: |
-          SCHOOLS_PATH="shared/assets/offline_repo/schools"
-          REPO_URL="https://${{ secrets.GITHUB_TOKEN }}@github.com/ShiGuangSchedule/shiguang_warehouse.git"
-          ABS_SCHOOLS_PATH=$(realpath $SCHOOLS_PATH)
-
-          TEMP_CLONE_DIR=$(mktemp -d)
-          git clone --depth 1 --branch main $REPO_URL $TEMP_CLONE_DIR
-          cd $TEMP_CLONE_DIR
-          git sparse-checkout init
-          git sparse-checkout set resources
-
-          if [ -d "resources" ]; then
-            mv resources $ABS_SCHOOLS_PATH/
-            echo "resources 目录成功下载到 $SCHOOLS_PATH/"
-          else
-            echo "错误：稀疏检出失败，未找到 resources 目录"
-            exit 1
-          fi
-
-          find $ABS_SCHOOLS_PATH/resources -name "adapters.yaml" -exec rm -f {} \;
-          echo "资源克隆和清理完成。"
-
-          cd ${{ github.workspace }}
-          rm -rf $TEMP_CLONE_DIR
-
-      - name: 设置 Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-
-      - name: 生成贡献者数据 (Contributors)
-        run: |
-          python -m pip install --quiet pillow
-          python .github/scripts/build_contributors.py
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: 打包资源 (tar)
-        run: |
-          tar -czf shared-assets.tar.gz \
-            shared/assets \
-            shared/src/commonMain/composeResources
-          echo "打包完成，大小："
-          ls -lh shared-assets.tar.gz
-
-      - name: 上传资源 artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: shared-assets
-          path: shared-assets.tar.gz
-          retention-days: 1
-
-  build-android:
+  android:
     needs: prepare-resources
-    if: needs.prepare-resources.outputs.build_android == 'true'
-    runs-on: ubuntu-latest
-    environment: Release-Signing
-    steps:
-      - name: 检出代码 (Checkout)
-        uses: actions/checkout@v4
+    if: ${{ inputs.targets == 'all' || inputs.targets == 'Android' }}
+    uses: ./.github/workflows/build-android.yml
+    with:
+      skip-resources: true
+    secrets: inherit
 
-      - name: 下载共享资源
-        uses: actions/download-artifact@v4
-        with:
-          name: shared-assets
-          path: .
-
-      - name: 解压共享资源
-        shell: bash
-        run: |
-          tar -xzf shared-assets.tar.gz
-          rm -f shared-assets.tar.gz
-          echo "===== 解压后 shared/assets ====="
-          find shared/assets -maxdepth 3 -type d
-          echo "===== 解压后 contributors_data ====="
-          find shared/src/commonMain/composeResources/files/contributors_data -maxdepth 2 -type d
-
-      - name: 设置 JDK 21
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - name: 设置 Gradle 缓存
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle', '**/*.gradle.kts', '**/gradle-wrapper.properties', '**/libs.versions.toml') }}
-          restore-keys: |
-            ${{ runner.os }}-gradle-
-
-      - name: 解码签名密钥
-        run: |
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > androidApp/release.jks
-
-      - name: 构建 Release APK
-        run: |
-          chmod +x ./gradlew
-          ./gradlew assembleRelease \
-            -Pandroid.injected.signing.store.file="${{ github.workspace }}/androidApp/release.jks" \
-            -Pandroid.injected.signing.store.password="${{ secrets.KEYSTORE_PASSWORD }}" \
-            -Pandroid.injected.signing.key.alias="${{ secrets.KEY_ALIAS }}" \
-            -Pandroid.injected.signing.key.password="${{ secrets.KEY_PASSWORD }}" \
-            --stacktrace
-
-      - name: 上传 APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-release-apk
-          path: androidApp/build/outputs/apk/release/*.apk
-          retention-days: 7
-
-  build-desktop:
+  windows-x64:
     needs: prepare-resources
-    if: needs.prepare-resources.outputs.desktop_matrix != '{}'
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.prepare-resources.outputs.desktop_matrix) }}
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: shared-assets
-          path: .
-      - shell: bash
-        run: |
-          tar -xzf shared-assets.tar.gz
-          rm -f shared-assets.tar.gz
-      - uses: NucleusFramework/Nucleus/.github/actions/setup-nucleus@main
-        with:
-          java-version: '21'
-          graalvm: 'true'
-          setup-gradle: 'true'
-      - shell: bash
-        run: |
-          chmod +x ./gradlew
-          ./gradlew ${{ matrix.tasks }} --stacktrace --no-daemon
-      - uses: actions/upload-artifact@v4
-        with:
-          name: desktop-${{ runner.os }}-${{ matrix.arch }}
-          path: |
-            desktopApp/build/compose/binaries/**/graalvm-*/**
-            !desktopApp/build/compose/binaries/**/graalvm-app/**
-          if-no-files-found: error
+    if: ${{ inputs.targets == 'all' || inputs.targets == 'Windows-amd64' }}
+    uses: ./.github/workflows/build-windows-x64.yml
+    with:
+      skip-resources: true
+    secrets: inherit
+
+  windows-arm64:
+    needs: prepare-resources
+    if: ${{ inputs.targets == 'all' || inputs.targets == 'Windows-arm64' }}
+    uses: ./.github/workflows/build-windows-arm64.yml
+    with:
+      skip-resources: true
+    secrets: inherit
+
+  linux-x64:
+    needs: prepare-resources
+    if: ${{ inputs.targets == 'all' || inputs.targets == 'Linux-amd64' }}
+    uses: ./.github/workflows/build-linux-x64.yml
+    with:
+      skip-resources: true
+    secrets: inherit
+
+  linux-arm64:
+    needs: prepare-resources
+    if: ${{ inputs.targets == 'all' || inputs.targets == 'Linux-arm64' }}
+    uses: ./.github/workflows/build-linux-arm64.yml
+    with:
+      skip-resources: true
+    secrets: inherit
+
+  macos-arm64:
+    needs: prepare-resources
+    if: ${{ inputs.targets == 'all' || inputs.targets == 'macos-arm64' }}
+    uses: ./.github/workflows/build-macos-arm64.yml
+    with:
+      skip-resources: true
+    secrets: inherit

@@ -1,0 +1,101 @@
+name: 准备共享资源
+
+on:
+  workflow_call:
+    inputs:
+      skip:
+        description: '跳过共享资源准备'
+        required: false
+        default: false
+        type: boolean
+    outputs:
+      artifact_name:
+        description: '共享资源产物名称'
+        value: shared-assets
+
+jobs:
+  prepare:
+    # 跳过资源准备
+    if: ${{ inputs.skip == false }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码 (Checkout)
+        uses: actions/checkout@v7
+
+      - name: 清理索引和资源目标目录
+        run: |
+          rm -rf shared/assets/offline_repo/index
+          rm -rf shared/assets/offline_repo/schools
+          mkdir -p shared/assets/offline_repo/index
+          mkdir -p shared/assets/offline_repo/schools
+
+      - name: 克隆索引文件 (school_index.pb)
+        run: |
+          INDEX_PATH="shared/assets/offline_repo/index"
+          REPO_URL="https://${{ secrets.GITHUB_TOKEN }}@github.com/ShiGuangSchedule/shiguang_warehouse.git"
+
+          TEMP_CLONE_DIR=$(mktemp -d)
+          git clone --depth 1 --branch index-pb-release $REPO_URL $TEMP_CLONE_DIR
+
+          if [ -f $TEMP_CLONE_DIR/school_index.pb ]; then
+            mv $TEMP_CLONE_DIR/school_index.pb $INDEX_PATH/
+            echo "school_index.pb 成功下载到 $INDEX_PATH/"
+          else
+            echo "错误：未在 index-pb-release 分支中找到 school_index.pb"
+            exit 1
+          fi
+
+          rm -rf $TEMP_CLONE_DIR
+
+      - name: 克隆 resources 并清理 adapters.yaml
+        run: |
+          SCHOOLS_PATH="shared/assets/offline_repo/schools"
+          REPO_URL="https://${{ secrets.GITHUB_TOKEN }}@github.com/ShiGuangSchedule/shiguang_warehouse.git"
+          ABS_SCHOOLS_PATH=$(realpath $SCHOOLS_PATH)
+
+          TEMP_CLONE_DIR=$(mktemp -d)
+          git clone --depth 1 --branch main $REPO_URL $TEMP_CLONE_DIR
+          cd $TEMP_CLONE_DIR
+          git sparse-checkout init
+          git sparse-checkout set resources
+
+          if [ -d "resources" ]; then
+            mv resources $ABS_SCHOOLS_PATH/
+            echo "resources 目录成功下载到 $SCHOOLS_PATH/"
+          else
+            echo "错误：稀疏检出失败，未找到 resources 目录"
+            exit 1
+          fi
+
+          find $ABS_SCHOOLS_PATH/resources -name "adapters.yaml" -exec rm -f {} \;
+          echo "资源克隆和清理完成。"
+
+          cd ${{ github.workspace }}
+          rm -rf $TEMP_CLONE_DIR
+
+      - name: 设置 Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: 生成贡献者数据 (Contributors)
+        run: |
+          python -m pip install --quiet pillow
+          python .github/scripts/build_contributors.py
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 打包资源 (tar)
+        run: |
+          tar -czf shared-assets.tar.gz \
+            shared/assets \
+            shared/src/commonMain/composeResources
+          echo "打包完成，大小："
+          ls -lh shared-assets.tar.gz
+
+      - name: 上传资源 artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: shared-assets
+          path: shared-assets.tar.gz
+          retention-days: 1

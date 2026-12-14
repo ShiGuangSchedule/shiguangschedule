@@ -34,7 +34,7 @@ jobs:
 
     steps:
       - name: 检出代码
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -67,19 +67,20 @@ jobs:
 
       - name: 预检：验证源 Run 状态及发布类 Artifact
         id: validate_artifacts
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const build_run_id = context.payload.inputs.build_run_id;
 
-            // 发布产物白名单,名称须与 ci-build.yml 中 upload-artifact 的 name 一致。
+            // 发布产物白名单,名称须与各 build-*.yml 中 upload-artifact 的 name 一致。
             // 不在此列表中的 artifact(如 shared-assets 资源包)不会被下载或发布。
             const expectedArtifacts = [
               'app-release-apk',
               'desktop-Linux-amd64',
               'desktop-Linux-arm64',
               'desktop-Windows-amd64',
-              'desktop-macOS-arm64',
+              'desktop-Windows-arm64',
+              'desktop-macos-arm64',
             ];
 
             // true  = 任一平台缺失即失败(全平台一致发布)
@@ -153,7 +154,7 @@ jobs:
 
     steps:
       - name: 检出仓库代码 (获取完整历史)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -183,7 +184,7 @@ jobs:
 
       - name: 下载所有发布类 Artifact ZIP
         id: download_artifacts
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           ARTIFACT_LIST: ${{ needs.prepare_review.outputs.artifact_list_out }}
         with:

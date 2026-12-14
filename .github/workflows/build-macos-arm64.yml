@@ -1,0 +1,55 @@
+name: 构建 macos ARM64
+
+on:
+  workflow_dispatch:
+    inputs:
+      skip-resources:
+        description: '跳过共享资源准备'
+        required: false
+        default: false
+        type: boolean
+  workflow_call:
+    inputs:
+      skip-resources:
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  prepare-resources:
+    uses: ./.github/workflows/_prepare-resources.yml
+    with:
+      skip: ${{ inputs.skip-resources }}
+    secrets: inherit
+
+  build:
+    needs: prepare-resources
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: shared-assets
+          path: .
+      - shell: bash
+        run: |
+          tar -xzf shared-assets.tar.gz
+          rm -f shared-assets.tar.gz
+      - uses: NucleusFramework/Nucleus/.github/actions/setup-nucleus@main
+        with:
+          java-version: '25'
+          graalvm: 'true'
+          setup-gradle: 'true'
+      - shell: bash
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :desktopApp:packageGraalvmNativeDistributionForCurrentOS --stacktrace --no-daemon
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-macos-arm64
+          path: |
+            desktopApp/build/compose/binaries/**/*
+            !desktopApp/build/compose/binaries/**/graalvm-app/**
+            !desktopApp/build/compose/binaries/**/app/**
+          if-no-files-found: error
