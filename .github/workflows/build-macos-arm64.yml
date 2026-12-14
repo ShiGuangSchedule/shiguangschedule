@@ -31,7 +31,7 @@ jobs:
       - shell: bash
         run: |
           chmod +x ./gradlew
-          ./gradlew :desktopApp:packageGraalvmNativeDistributionForCurrentOS --stacktrace --no-daemon
+          ./gradlew :desktopApp:packageGraalvmDmg --stacktrace --no-daemon
       - uses: actions/upload-artifact@v7
         with:
           name: desktop-macos-arm64
