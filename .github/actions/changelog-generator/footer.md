@@ -2,20 +2,41 @@
 
 ## 安装包选择指引
 
-请根据你的操作系统与设备类型选择对应的安装包。
+请根据你的操作系统与 CPU 架构选择对应的安装包。
 
 ### 桌面端
 
-> **实验性支持**:桌面端仍在开发完善中,可能存在不稳定或功能缺失,暂不建议作为日常主力使用。如遇问题,欢迎反馈。
+> **正式稳定版**：桌面端现已发布正式稳定版本。安装前请先卸载此前安装的所有实验版本，避免文件残留或配置冲突。
 
-| 系统 | 推荐文件 | 说明 |
-|------|---------|------|
-| Windows | `shiguangschedule-v*-windows-x64-release.exe` | 安装向导,推荐 |
-| Windows | `shiguangschedule-v*-windows-x64-release.msi` | 标准安装包,与 .exe 功能相同,可按需选择 |
-| macOS (Apple Silicon) | `shiguangschedule-v*-macos-arm64-release.dmg` | M 系列芯片,拖入"应用程序"即可 |
-| macOS (Apple Silicon) | `shiguangschedule-v*-macos-arm64-release.pkg` | 安装向导,与 .dmg 功能相同,可按需选择 |
-| Linux (Debian/Ubuntu) | `shiguangschedule-v*-linux-x64-release.deb` | apt 系 |
-| Linux (Fedora/RHEL) | `shiguangschedule-v*-linux-x64-release.rpm` | rpm 系 |
+按系统选择对应分组，再在分组内按 CPU 架构（`x64` / `arm64`）选择文件。
+
+**Windows**
+
+| 架构 | 安装包 | 说明 |
+|------|--------|------|
+| x64 | `shiguangschedule-v*-win-x64-nsis.exe` | 安装向导，推荐 |
+| x64 | `shiguangschedule-v*-win-x64-portable.exe` | 免安装便携版 |
+| arm64 | `shiguangschedule-v*-win-arm64-nsis.exe` | 安装向导，推荐 |
+| arm64 | `shiguangschedule-v*-win-arm64-portable.exe` | 免安装便携版 |
+
+**macOS**
+
+| 架构 | 安装包 | 说明 |
+|------|--------|------|
+| arm64 | `shiguangschedule-v*-macos-arm64.dmg` | Apple Silicon（M 系列），拖入"应用程序"即可 |
+
+**Linux**
+
+| 架构 | 安装包 | 说明 |
+|------|--------|------|
+| x64 | `shiguangschedule-v*-linux-x64.deb` | Debian/Ubuntu 系 |
+| x64 | `shiguangschedule-v*-linux-x64.rpm` | Fedora/RHEL 系 |
+| x64 | `shiguangschedule-v*-linux-x64.AppImage` | 通用版，免安装 |
+| arm64 | `shiguangschedule-v*-linux-arm64.deb` | Debian/Ubuntu 系 |
+| arm64 | `shiguangschedule-v*-linux-arm64.rpm` | Fedora/RHEL 系 |
+| arm64 | `shiguangschedule-v*-linux-arm64.AppImage` | 通用版，免安装 |
+
+> 不确定架构？Windows 在「设置 → 系统 → 关于」查看；macOS 均为 arm64（M 系列芯片）。
 
 ### Android
 
