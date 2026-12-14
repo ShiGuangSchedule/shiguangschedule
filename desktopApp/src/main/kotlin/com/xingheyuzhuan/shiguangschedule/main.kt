@@ -57,6 +57,7 @@ import com.xingheyuzhuan.shiguangschedule.ui.theme.ShiguangScheduleTheme
 import com.xingheyuzhuan.shiguangschedule.ui.theme.rememberSystemDark
 import dev.nucleusframework.application.DecoratedWindow
 import dev.nucleusframework.application.NucleusBackend
+import dev.nucleusframework.application.aotTraining
 import dev.nucleusframework.application.nucleusApplication
 import dev.nucleusframework.autolaunch.AutoLaunch
 import dev.nucleusframework.window.DecoratedWindowDefaults
@@ -122,6 +123,7 @@ fun main(args: Array<String>) {
     val startedAtLogin = AutoLaunch.wasStartedAtLogin(args)
 
     nucleusApplication(backend = NucleusBackend.Tao) {
+        aotTraining()
         var fatalError by remember { mutableStateOf<String?>(null) }
         var showMainWindow by remember { mutableStateOf(!startedAtLogin) }
         var showBrowserExtensionDialog by remember { mutableStateOf(false) }

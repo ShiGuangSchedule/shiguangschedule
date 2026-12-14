@@ -64,6 +64,7 @@ nucleus.application {
     }
 
     nativeDistributions {
+        enableAotCache = true
         targetFormats(
             // Windows
             TargetFormat.Nsis,
@@ -71,7 +72,7 @@ nucleus.application {
 
             // macOS
             TargetFormat.Dmg,
-            TargetFormat.Pkg,
+            // TargetFormat.Pkg, // 需要 Apple 开发者证书
 
             // Linux
             TargetFormat.Deb,
@@ -79,7 +80,7 @@ nucleus.application {
             TargetFormat.AppImage,
         )
         appName = "拾光课程表"
-        packageName = "xingheyuzhuan.shiguangschedule"
+        packageName = "shiguangschedule"
         packageVersion = appVersion
 
         homepage = "https://github.com/ShiGuangSchedule/shiguangschedule"

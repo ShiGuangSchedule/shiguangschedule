@@ -72,13 +72,15 @@ jobs:
           script: |
             const build_run_id = context.payload.inputs.build_run_id;
 
-            // 发布产物白名单,名称须与 ci-build.yml 中 upload-artifact 的 name 一致。
+            // 发布产物白名单,名称须与各 build-*.yml 中 upload-artifact 的 name 一致。
             // 不在此列表中的 artifact(如 shared-assets 资源包)不会被下载或发布。
             const expectedArtifacts = [
               'app-release-apk',
               'desktop-Linux-amd64',
+              'desktop-Linux-arm64',
               'desktop-Windows-amd64',
-              'desktop-macOS-arm64',
+              'desktop-Windows-arm64',
+              'desktop-macos-arm64',
             ];
 
             // true  = 任一平台缺失即失败(全平台一致发布)
