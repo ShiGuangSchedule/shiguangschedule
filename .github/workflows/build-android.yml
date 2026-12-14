@@ -2,24 +2,11 @@ name: 构建 Android
 
 on:
   workflow_dispatch:
-    inputs:
-      skip-resources:
-        description: '跳过共享资源准备'
-        required: false
-        default: false
-        type: boolean
   workflow_call:
-    inputs:
-      skip-resources:
-        required: false
-        default: false
-        type: boolean
 
 jobs:
   prepare-resources:
     uses: ./.github/workflows/_prepare-resources.yml
-    with:
-      skip: ${{ inputs.skip-resources }}
     secrets: inherit
 
   android:
