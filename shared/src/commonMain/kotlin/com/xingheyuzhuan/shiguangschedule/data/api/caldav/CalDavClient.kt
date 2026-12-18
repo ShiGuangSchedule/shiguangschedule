@@ -1,12 +1,12 @@
 package com.xingheyuzhuan.shiguangschedule.data.api.caldav
 
 import io.ktor.client.HttpClient
-import io.ktor.client.plugins.HttpRedirect
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.auth.Auth
 import io.ktor.client.plugins.auth.providers.BasicAuthCredentials
 import io.ktor.client.plugins.auth.providers.basic
 import io.ktor.client.request.delete
+import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.put
 import io.ktor.client.request.request
@@ -19,10 +19,13 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
+import nl.adaptivity.xmlutil.core.XmlVersion
 import nl.adaptivity.xmlutil.serialization.XML
 import nl.adaptivity.xmlutil.serialization.XmlElement
 import nl.adaptivity.xmlutil.serialization.XmlSerialName
+import kotlin.time.Duration.Companion.milliseconds
 
 const val DAV_NS = "DAV:"
 const val CALDAV_NS = "urn:ietf:params:xml:ns:caldav"
@@ -54,7 +57,9 @@ class CalDavClient(
     val config: CalDavConfig,
 ) {
     /** 供上层编解码 XML 模型。 */
-    val xml: XML = XML.v1()
+    val xml: XML = XML.v1 {
+        xmlVersion = XmlVersion.XML10
+    }
 
     private val httpClient by lazy {
         HttpClient {
@@ -70,13 +75,11 @@ class CalDavClient(
                 requestTimeoutMillis = 30_000
                 connectTimeoutMillis = 15_000
             }
-            // Ktor 默认不跟随非标准方法的重定向，此处开启。
-            install(HttpRedirect) {
-                checkHttpMethod = false
-                allowHttpsDowngrade = false
-            }
         }
     }
+
+    /** 复用同一个引擎与配置，只关闭重定向，用于直接读取 3xx 的 Location。 */
+    private val discoveryHttpClient by lazy { httpClient.config { followRedirects = false } }
 
     /**
      * 规范化后的基地址：缺少协议头时按 https 补全，去掉末尾斜杠。
@@ -88,14 +91,39 @@ class CalDavClient(
             trimmed.isEmpty() -> ""
             trimmed.startsWith("http://", ignoreCase = true) ||
                 trimmed.startsWith("https://", ignoreCase = true) -> trimmed
-            else -> "https://" + trimmed
+            else -> "https://$trimmed"
         }
     }
 
-    private val origin: String by lazy {
+    val origin: String by lazy {
         val parsed = Url(baseUrl)
         val portPart = if (parsed.port == parsed.protocol.defaultPort) "" else ":" + parsed.port
         parsed.protocol.name + "://" + parsed.host + portPart
+    }
+
+    /**
+     * 通过 /.well-known/caldav 获取服务地址，失败返回 null。
+     */
+    suspend fun discoverCalDavContextPath(): String? = try {
+        val response = discoveryHttpClient.get("$origin/.well-known/caldav")
+        val location = response.headers[HttpHeaders.Location]
+        if (location.isNullOrBlank()) return null
+        // 仅取 Location 的路径，保留用户输入的主机与端口。
+        val path = when {
+            location.startsWith("http://", ignoreCase = true) ||
+                location.startsWith("https://", ignoreCase = true) -> {
+                val parsed = Url(location)
+                buildString {
+                    append(parsed.encodedPath)
+                    if (parsed.encodedQuery.isNotEmpty()) append('?').append(parsed.encodedQuery)
+                }
+            }
+            location.startsWith("/") -> location
+            else -> return null
+        }
+        origin + path
+    } catch (e: Exception) {
+        null
     }
 
     /** 相对 href 转绝对 URL。 */
@@ -144,18 +172,30 @@ class CalDavClient(
     suspend fun put(url: String, ics: String): Boolean = putWithReason(url, ics).first
 
     /** PUT .ics 资源，返回 (是否成功, 失败原因)。 */
-    suspend fun putWithReason(url: String, ics: String): Pair<Boolean, String?> = try {
-        val response = httpClient.put(url) {
-            header(HttpHeaders.ContentType, "text/calendar; charset=utf-8")
-            setBody(ics.encodeToByteArray())
+    suspend fun putWithReason(url: String, ics: String): Pair<Boolean, String?> {
+        repeat(3) { attempt ->
+            try {
+                val response = httpClient.put(url) {
+                    header(HttpHeaders.ContentType, "text/calendar; charset=utf-8")
+                    setBody(ics.encodeToByteArray())
+                }
+                if (response.status.isSuccess()) return true to null
+
+                val text = runCatching { response.bodyAsText() }.getOrDefault("")
+                val retryable = response.status.value == 429 || response.status.value in 500..504
+                if (retryable && attempt < 2) {
+                    delay((200L * (1 shl attempt)).milliseconds)
+                    return@repeat
+                }
+                return false to (response.status.toString() + " " + text.take(200))
+            } catch (e: Exception) {
+                if (attempt < 2) {
+                    delay((200L * (1 shl attempt)).milliseconds)
+                    return@repeat
+                }
+                return false to (e.message ?: e.toString())
+            }
         }
-        if (response.status.isSuccess()) {
-            true to null
-        } else {
-            val text = runCatching { response.bodyAsText() }.getOrDefault("")
-            false to (response.status.toString() + " " + text.take(200))
-        }
-    } catch (e: Exception) {
-        false to (e.message ?: e.toString())
+        return false to "重试后仍失败"
     }
 }

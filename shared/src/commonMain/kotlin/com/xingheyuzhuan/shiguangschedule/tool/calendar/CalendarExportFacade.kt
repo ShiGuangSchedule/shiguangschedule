@@ -4,7 +4,13 @@ import com.xingheyuzhuan.shiguangschedule.data.api.caldav.CalDavConfig
 import com.xingheyuzhuan.shiguangschedule.data.repository.ApiConfigRepository
 import com.xingheyuzhuan.shiguangschedule.data.repository.AppSettingsRepository
 import com.xingheyuzhuan.shiguangschedule.data.repository.CourseTableRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import org.jetbrains.compose.resources.getString
 import org.koin.core.annotation.Single
 import org.koin.mp.KoinPlatform
@@ -23,13 +29,8 @@ class CalendarExportFacade(
 ) {
     suspend fun exportIcs(tableId: String, alarmMinutes: Int?): String? {
         val events = calendarEventBuilder.buildForTable(tableId, alarmMinutes)
-        return events.takeIf { it.isNotEmpty() }?.let { CalendarIcsWriter.write(it, getString(Res.string.notification_title_course_alert)) }
-    }
-
-    private suspend fun buildSyncIcs(tableId: String): String? {
-        val events = calendarEventBuilder.buildForTableWithBuiltInAlarm(tableId)
         return events.takeIf { it.isNotEmpty() }
-            ?.let { CalendarIcsWriter.write(it, getString(Res.string.notification_title_course_alert)) }
+            ?.let { CalendarIcsWriter.writeSingleFile(it, getString(Res.string.notification_title_course_alert)) }
     }
 
     suspend fun uploadToCalDav(tableIds: List<String>): Result<Unit> = runCatching {
@@ -41,22 +42,34 @@ class CalendarExportFacade(
 
         val tables = courseTableRepository.getAllCourseTables().first()
         val newCollections = mutableListOf<String>()
+        val uploadConcurrency = 4
+        val uploadSemaphore = Semaphore(uploadConcurrency)
 
         tableIds.forEach { tableId ->
-            val ics = buildSyncIcs(tableId) ?: return@forEach
+            val events = calendarEventBuilder.buildForTableWithBuiltInAlarm(tableId)
+            if (events.isEmpty()) return@forEach
+            val files = CalendarIcsWriter.writeRecurring(events, getString(Res.string.notification_title_course_alert))
             val displayName = tables.firstOrNull { it.id == tableId }?.name ?: tableId
 
             val collectionUrl = writer.createCollection(displayName).getOrThrow()
+            coroutineScope {
+                files.map { (fileName, ics) ->
+                    async(Dispatchers.Default) {
+                        uploadSemaphore.withPermit {
+                            val url = collectionUrl.trimEnd('/') + "/" + fileName
+                            val (ok, reason) = writer.putEventWithReason(url, ics)
+                            if (!ok) error(getString(Res.string.error_caldav_upload_failed, displayName, reason ?: ""))
+                        }
+                    }
+                }.awaitAll()
+            }
             newCollections += collectionUrl
-
-            val url = collectionUrl.trimEnd('/') + "/shiguangschedule.ics"
-            val (ok, reason) = writer.putEventWithReason(url, ics)
-            if (!ok) error(getString(Res.string.error_caldav_upload_failed, displayName, reason ?: ""))
         }
 
         val newSet = newCollections.map { it.trimEnd('/') }.toSet()
-        oldCollections.filter { it.trimEnd('/') !in newSet }.forEach { old ->
-            writer.clearCollection(old)
+        val toRemove = oldCollections.filter { it.trimEnd('/') !in newSet }
+        toRemove.forEach { old ->
+            writer.deleteCollection(old)
         }
     }
 
@@ -65,7 +78,7 @@ class CalendarExportFacade(
         if (config.url.isBlank()) throw IllegalStateException(getString(Res.string.error_caldav_url_empty))
         val writer = CalDavCalendarWriter(config)
         val url = writer.createCollection("shiguangschedule_connection_test").getOrThrow()
-        writer.clearCollection(url).getOrThrow()
+        if (!writer.deleteCollection(url)) error("清理测试合集失败")
     }
 
     /** 导出指定课表为 ICS 文本。 */

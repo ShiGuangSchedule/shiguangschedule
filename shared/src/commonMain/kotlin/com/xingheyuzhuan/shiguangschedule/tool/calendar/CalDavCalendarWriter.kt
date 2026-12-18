@@ -121,7 +121,8 @@ class CalDavCalendarWriter(
         discoveredHome?.let { return it }
         val input = client.baseUrl
         require(input.isNotEmpty()) { "CalDAV 服务器地址为空" }
-        val home = resolveHomeViaDiscovery(input) ?: input
+        val serviceUrl = client.discoverCalDavContextPath() ?: input
+        val home = resolveHomeViaDiscovery(serviceUrl) ?: input
         discoveredHome = home
         return home
     }
@@ -156,7 +157,7 @@ class CalDavCalendarWriter(
                     .firstOrNull { it.isNotBlank() }
             }.getOrNull() ?: extractHref(xmlText, "calendar-home-set")
             if (href == null) return null
-            client.resolveHref(href.trim()).let { if (it.endsWith("/")) it else it + "/" }
+            client.resolveHref(href.trim()).let { if (it.endsWith("/")) it else "$it/" }
         } catch (e: Exception) {
             null
         }
@@ -174,7 +175,7 @@ class CalDavCalendarWriter(
     private fun hrefsFromXml(xmlText: String): List<String> {
         val result = mutableListOf<String>()
         runCatching {
-            val reader = KtXmlReader(xmlText, false, false)
+            val reader = KtXmlReader(xmlText, expandEntities = false, relaxed = false)
             var inHref = false
             while (reader.hasNext()) {
                 when (reader.next()) {
@@ -192,7 +193,7 @@ class CalDavCalendarWriter(
     @OptIn(ExperimentalXmlUtilApi::class)
     private fun extractHref(xmlText: String, contextTag: String): String? {
         runCatching {
-            val reader = KtXmlReader(xmlText, false, false)
+            val reader = KtXmlReader(xmlText, expandEntities = false, relaxed = false)
             var inContext = false
             var contextDepth = 0
             while (reader.hasNext()) {
@@ -268,15 +269,8 @@ class CalDavCalendarWriter(
             .distinct()
     }
 
-    /** 删除合集内的 .ics 后再删除合集，返回删除的 .ics 数。 */
-    suspend fun clearCollection(url: String): Result<Int> = runCatching {
-        val trimmed = url.trimEnd('/') + "/"
-        val ics = listIcsInCollection(trimmed)
-        var deleted = 0
-        ics.forEach { href -> if (client.delete(href)) deleted++ }
-        client.delete(trimmed)
-        deleted
-    }
+    /** 删除合集，服务端级联删除其中的资源。 */
+    suspend fun deleteCollection(url: String): Boolean = client.delete(url.trimEnd('/') + "/")
 
     /** 上传 .ics 到指定 URL，返回 (是否成功, 失败原因)。 */
     suspend fun putEventWithReason(url: String, ics: String): Pair<Boolean, String?> =
