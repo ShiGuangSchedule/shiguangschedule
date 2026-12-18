@@ -1,12 +1,12 @@
 package com.xingheyuzhuan.shiguangschedule.component
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.xingheyuzhuan.shiguangschedule.service.DesktopAppController
 import com.xingheyuzhuan.shiguangschedule.ui.settings.additional.PlatformLocaleManager
@@ -14,7 +14,8 @@ import dev.nucleusframework.autolaunch.AutoLaunch
 import dev.nucleusframework.autolaunch.AutoLaunchResult
 import dev.nucleusframework.autolaunch.AutoLaunchState
 import dev.nucleusframework.composenativetray.tray.api.Tray
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -25,24 +26,14 @@ import shiguangschedule.shared.generated.resources.tray_auto_launch
 import shiguangschedule.shared.generated.resources.tray_auto_launch_disabled
 import shiguangschedule.shared.generated.resources.tray_close_app
 import shiguangschedule.shared.generated.resources.tray_open_main_window
-import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun DesktopTray() {
     val langVersion by PlatformLocaleManager.languageVersion.collectAsState()
     val appController = koinInject<DesktopAppController>()
+    val scope = rememberCoroutineScope()
 
     var autoLaunchState by remember { mutableStateOf(AutoLaunch.state()) }
-
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(3000.milliseconds)
-            val newState = AutoLaunch.state()
-            if (newState != autoLaunchState) {
-                autoLaunchState = newState
-            }
-        }
-    }
 
     key(langVersion) {
         Tray(
@@ -50,6 +41,14 @@ fun DesktopTray() {
             tooltip = stringResource(Res.string.app_name),
             primaryAction = {
                 appController.requestShowWindow()
+            },
+            onMenuOpened = {
+                scope.launch(Dispatchers.IO) {
+                    val newState = AutoLaunch.state()
+                    if (newState != autoLaunchState) {
+                        autoLaunchState = newState
+                    }
+                }
             }
         ) {
             Item(label = stringResource(Res.string.tray_open_main_window)) {
