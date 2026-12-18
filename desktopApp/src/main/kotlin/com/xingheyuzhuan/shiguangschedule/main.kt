@@ -70,6 +70,7 @@ import dev.nucleusframework.window.WindowScaffold
 import dev.nucleusframework.window.styling.LocalTitleBarStyle
 import dev.nucleusframework.window.windowDragArea
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
@@ -124,13 +125,23 @@ fun main(args: Array<String>) {
 
     nucleusApplication(backend = NucleusBackend.Tao) {
         aotTraining()
+        val isMacOS = isPlatformSupported(TargetPlatform.MACOS)
         var fatalError by remember { mutableStateOf<String?>(null) }
         var showMainWindow by remember { mutableStateOf(!startedAtLogin) }
+        var pendingHideWindow by remember { mutableStateOf(false) }
+        var showWindowRequestId by remember { mutableStateOf(0) }
         var showBrowserExtensionDialog by remember { mutableStateOf(false) }
 
         val desktopAppStorage = GlobalContext.get().get<AppStorage>()
         val windowStateFile = windowStateFile(desktopAppStorage)
         val savedWindowState = SavedWindowState.fromFile(windowStateFile)
+        var pendingInitialPlacement by remember {
+            mutableStateOf(
+                savedWindowState?.placement?.takeIf {
+                    it == WindowPlacement.Maximized || it == WindowPlacement.Fullscreen
+                }
+            )
+        }
         val mainWindowState = rememberWindowState(
             width = savedWindowState?.width?.dp ?: 1000.dp,
             height = savedWindowState?.height?.dp ?: 700.dp,
@@ -148,9 +159,11 @@ fun main(args: Array<String>) {
             mainWindowState.size,
             mainWindowState.position,
             mainWindowState.placement,
-            mainWindowState.isMinimized
+            mainWindowState.isMinimized,
+            showMainWindow,
+            pendingHideWindow
         ) {
-            if (mainWindowState.isMinimized) return@LaunchedEffect
+            if (!showMainWindow || mainWindowState.isMinimized || pendingHideWindow) return@LaunchedEffect
 
             val placement = mainWindowState.placement
             if (placement == WindowPlacement.Floating) {
@@ -173,21 +186,31 @@ fun main(args: Array<String>) {
             toSave.saveTo(windowStateFile)
         }
 
-        LaunchedEffect(Unit) {
-            val target = savedWindowState?.placement
-            if (target == WindowPlacement.Maximized || target == WindowPlacement.Fullscreen) {
-                delay(100.milliseconds)
+        LaunchedEffect(showMainWindow) {
+            val target = pendingInitialPlacement ?: return@LaunchedEffect
+            if (!showMainWindow) return@LaunchedEffect
+            pendingInitialPlacement = null
+            delay(100.milliseconds)
+            if (showMainWindow && !pendingHideWindow) {
                 mainWindowState.placement = target
             }
         }
 
+        fun requestHideMainWindow() {
+            if (isMacOS) {
+                pendingHideWindow = true
+            } else {
+                showMainWindow = false
+                mainWindowState.isMinimized = true
+            }
+        }
+
         LaunchedEffect(Unit) {
-            if (showMainWindow && isPlatformSupported(TargetPlatform.MACOS)) {
+            if (showMainWindow && isMacOS) {
                 var attempts = 0
                 while (attempts < 10) {
                     if (AutoLaunch.wasStartedAtLogin(args)) {
-                        showMainWindow = false
-                        mainWindowState.isMinimized = true
+                        requestHideMainWindow()
                         break
                     }
                     attempts++
@@ -200,13 +223,10 @@ fun main(args: Array<String>) {
 
         LaunchedEffect(Unit) {
             appController.showWindowEvent.collect {
-                if (showMainWindow) {
-                    mainWindowState.isMinimized = false
-                } else {
-                    showMainWindow = true
-                    mainWindowState.isMinimized = false
-                    delay(100.milliseconds)
-                }
+                pendingHideWindow = false
+                showMainWindow = true
+                mainWindowState.isMinimized = false
+                showWindowRequestId++
             }
         }
 
@@ -223,18 +243,55 @@ fun main(args: Array<String>) {
         DecoratedWindow(
             visible = showMainWindow,
             onCloseRequest = {
-                showMainWindow = false
-                mainWindowState.isMinimized = true
+                requestHideMainWindow()
             },
             state = mainWindowState,
             title = stringResource(Res.string.app_name),
             icon = painterResource(Res.drawable.ic_launcher_foreground)
         ) {
-            LaunchedEffect(showMainWindow) {
+            var needsPostFullscreenHideGuard by remember { mutableStateOf(false) }
+
+            LaunchedEffect(pendingHideWindow) {
+                if (!pendingHideWindow) return@LaunchedEffect
+                if (isMacOS) {
+                    val isInFullscreen =
+                        mainWindowState.placement == WindowPlacement.Fullscreen || nucleusWindow.isFullscreen
+                    if (isInFullscreen) {
+                        if (mainWindowState.placement == WindowPlacement.Fullscreen) {
+                            mainWindowState.placement = WindowPlacement.Floating
+                        } else if (nucleusWindow.isFullscreen) {
+                            nucleusWindow.setFullscreen(false)
+                        }
+                        withTimeoutOrNull(2500.milliseconds) {
+                            while (nucleusWindow.isFullscreen) {
+                                delay(50.milliseconds)
+                            }
+                        }
+                        // macOS 退出原生全屏时 styleMask 会先于 Space 退场动画变化，
+                        // 等待动画完全结束后再隐藏窗口，避免残留空全屏桌面或被系统重新拉起
+                        delay(800.milliseconds)
+                        needsPostFullscreenHideGuard = true
+                    }
+                    if (!pendingHideWindow) return@LaunchedEffect
+                    showMainWindow = false
+                    pendingHideWindow = false
+                } else {
+                    showMainWindow = false
+                    mainWindowState.isMinimized = true
+                    pendingHideWindow = false
+                }
+            }
+
+            LaunchedEffect(showMainWindow, showWindowRequestId) {
                 if (showMainWindow) {
+                    needsPostFullscreenHideGuard = false
                     delay(100.milliseconds)
                     nucleusWindow.toFront()
                     nucleusWindow.requestFocus()
+                } else if (isMacOS && needsPostFullscreenHideGuard) {
+                    delay(400.milliseconds)
+                    needsPostFullscreenHideGuard = false
+                    nucleusWindow.hide()
                 }
             }
 
