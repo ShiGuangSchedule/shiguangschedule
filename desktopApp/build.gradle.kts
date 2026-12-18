@@ -96,6 +96,7 @@ nucleus.application {
         )
 
         macOS {
+            bundleID = "com.xingheyuzhuan.shiguangschedule"
             iconFile.set(project.file("icons/ic_launcher.icns"))
             dockName = "拾光课程表"
         }
