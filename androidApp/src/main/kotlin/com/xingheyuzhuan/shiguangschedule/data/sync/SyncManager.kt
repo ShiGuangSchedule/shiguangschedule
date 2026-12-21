@@ -4,12 +4,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
-import androidx.work.ExistingWorkPolicy
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
 import com.xingheyuzhuan.shiguangschedule.data.repository.AndroidAppSettingsRepository
 import com.xingheyuzhuan.shiguangschedule.data.repository.StyleSettingsRepository
-import com.xingheyuzhuan.shiguangschedule.service.CourseNotificationWorker
 import com.xingheyuzhuan.shiguangschedule.service.DndSchedulerWorker
 import com.xingheyuzhuan.shiguangschedule.widget.updateAllWidgets
 import kotlinx.coroutines.CoroutineScope
@@ -45,8 +41,7 @@ class SyncManager(
         widgetDataSynchronizer.syncCompletedFlow
             .debounce(300L.milliseconds)
             .onEach {
-                Log.d("SyncManager", "收到共享层同步完成通知，正在调度 Worker 任务及刷新小组件...")
-                triggerNotificationWorker()
+                Log.d("SyncManager", "收到共享层同步完成通知，正在调度 DND 任务及刷新小组件...")
                 DndSchedulerWorker.enqueueWork(appContext)
                 updateAllWidgets(appContext)
             }
@@ -61,7 +56,7 @@ class SyncManager(
             }
             .launchIn(scope)
 
-        // 3. 监听 Android 平台专属配置中与 DND / 通知调度相关的字段
+        // 3. 监听 Android 平台专属配置中与 DND 调度相关的字段
         androidAppSettingsRepository.getSettings()
             .map { settings ->
                 listOf(
@@ -73,28 +68,13 @@ class SyncManager(
             .distinctUntilChanged()
             .debounce(300L.milliseconds)
             .onEach {
-                Log.d("SyncManager", "收到 Android 专属配置变更，正在重新调度 DND 与通知任务...")
+                Log.d("SyncManager", "收到 Android 专属配置变更，正在重新调度 DND 任务...")
                 DndSchedulerWorker.enqueueWork(appContext)
-                triggerNotificationWorker()
             }
             .launchIn(scope)
 
         Log.d("SyncManager", "Android 平台同步调度器初始化完毕。")
     }
-
-    private fun triggerNotificationWorker() {
-        enqueueCourseNotificationWorker(appContext)
-    }
-}
-
-/** 重新入队课程提醒 Worker，供 SyncManager 与开机恢复共用。 */
-internal fun enqueueCourseNotificationWorker(context: Context) {
-    val workRequest = OneTimeWorkRequestBuilder<CourseNotificationWorker>().build()
-    WorkManager.getInstance(context).enqueueUniqueWork(
-        "CourseNotificationWorker_Sync_Update",
-        ExistingWorkPolicy.REPLACE,
-        workRequest
-    )
 }
 
 /** 设备重启后重新调度全部闹钟 */

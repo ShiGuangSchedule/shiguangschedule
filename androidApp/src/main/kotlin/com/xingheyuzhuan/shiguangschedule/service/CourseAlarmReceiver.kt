@@ -16,6 +16,7 @@ import com.xingheyuzhuan.shiguangschedule.MainActivity
 import com.xingheyuzhuan.shiguangschedule.R
 import com.xingheyuzhuan.shiguangschedule.data.model.AutoControlMode
 import com.xingheyuzhuan.shiguangschedule.data.repository.AndroidAppSettingsRepository
+import com.xingheyuzhuan.shiguangschedule.data.sync.CourseNotificationScheduler
 import com.xingheyuzhuan.shiguangschedule.widget.updateAllWidgets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,15 +31,16 @@ import org.koin.core.component.inject
 class CourseAlarmReceiver : BroadcastReceiver(), KoinComponent {
 
     private val androidAppSettingsRepository: AndroidAppSettingsRepository by inject()
+    private val courseNotificationScheduler: CourseNotificationScheduler by inject()
 
     companion object {
         const val NOTIFICATION_CHANNEL_ID = "course_notification_channel"
         const val EXTRA_COURSE_NAME = "course_name"
         const val EXTRA_COURSE_POSITION = "course_position"
         const val EXTRA_COURSE_TEACHER = "extra_course_teacher"
-        const val EXTRA_COURSE_ID = "course_id"
 
         const val EXTRA_ALARM_SLOT_ID = "EXTRA_ALARM_SLOT_ID"
+        const val EXTRA_ALARM_TRIGGER_TIME = "EXTRA_ALARM_TRIGGER_TIME"
 
         const val ACTION_DISMISS_NOTIFICATION = "com.xingheyuzhuan.shiguangschedule.ACTION_DISMISS_NOTIFICATION"
         const val ACTION_COURSE_REMIND = "com.xingheyuzhuan.shiguangschedule.ACTION_COURSE_REMIND"
@@ -111,12 +113,12 @@ class CourseAlarmReceiver : BroadcastReceiver(), KoinComponent {
                         val position = safeIntent.getStringExtra(EXTRA_COURSE_POSITION).takeUnless { it.isNullOrEmpty() }
                             ?: ctx.getString(R.string.notification_unknown_position)
                         val teacher = safeIntent.getStringExtra(EXTRA_COURSE_TEACHER) ?: ""
-                        val courseIdString = safeIntent.getStringExtra(EXTRA_COURSE_ID)
+                        showNotification(ctx, slotId, courseName, position, teacher, isCompatMode)
+                        updateAllWidgets(ctx)
 
-                        if (!courseIdString.isNullOrEmpty()) {
-                            showNotification(ctx, slotId, courseName, position, teacher, isCompatMode)
-                            updateAllWidgets(ctx)
-                        }
+                        val triggerTime = safeIntent.getLongExtra(EXTRA_ALARM_TRIGGER_TIME, 0L)
+                        val minRefMillis = if (triggerTime > 0L) triggerTime + 1_000L else 0L
+                        courseNotificationScheduler.reschedule(minReferenceTimeMillis = minRefMillis)
                     }
                 } catch (e: Exception) {
                     Log.e(TAG, "onReceive 异常", e)
