@@ -13,9 +13,16 @@ import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
+import androidx.core.net.toUri
 import com.xingheyuzhuan.shiguangschedule.MainActivity
 import com.xingheyuzhuan.shiguangschedule.R
 import com.xingheyuzhuan.shiguangschedule.data.model.AutoControlMode
+import com.xingheyuzhuan.shiguangschedule.data.repository.AndroidAppSettingsRepository
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 
 /**
  * 上课自动模式（勿扰 / 静音）的统一控制器。
@@ -28,17 +35,13 @@ import com.xingheyuzhuan.shiguangschedule.data.model.AutoControlMode
  *    [AudioManager.setRingerMode]，通过瞬时 `specialUse` 前台服务 [AutoModeControlService]
  *    完成静音与恢复，并记录/还原上课前的原始铃声模式（如正常或振动）。
  */
-object AutoModeController {
+object AutoModeController : KoinComponent {
 
     private const val TAG = "AutoModeController"
-    private const val PREFS_NAME = "auto_mode_runtime_state"
-    private const val KEY_ACTIVE_MODE = "active_mode"
-    private const val KEY_SAVED_RINGER_MODE = "saved_ringer_mode"
-    private const val KEY_ZEN_RULE_ID = "zen_rule_id"
-    private const val UNSET_RINGER_MODE = -1
     private const val ZEN_CONDITION_PATH = "class_auto_dnd"
 
-    private val lock = Any()
+    private val mutex = Mutex()
+    private val androidAppSettingsRepository: AndroidAppSettingsRepository by inject()
 
     private val VALID_RINGER_MODES = setOf(
         AudioManager.RINGER_MODE_SILENT,
@@ -49,11 +52,11 @@ object AutoModeController {
     /**
      * 闹钟触发：进入上课自动模式。
      */
-    fun enterMode(
+    suspend fun enterMode(
         context: Context,
         modeType: AutoControlMode,
         preferForegroundService: Boolean = false
-    ) = synchronized(lock) {
+    ) = mutex.withLock {
         when (modeType) {
             AutoControlMode.OFF -> cleanupOnDisableLocked(context, preferForegroundService)
             AutoControlMode.DND -> {
@@ -71,11 +74,11 @@ object AutoModeController {
      * 闹钟触发：下课退出自动模式。
      * 无论用户上课期间是否切换了配置模式，都会清理当前激活的自动模式并保证勿扰规则置为非激活态。
      */
-    fun exitOnClassEnd(
+    suspend fun exitOnClassEnd(
         context: Context,
         configuredMode: AutoControlMode,
         preferForegroundService: Boolean = false
-    ) = synchronized(lock) {
+    ) = mutex.withLock {
         val activeMode = getActiveMode(context)
         val shouldRemoveDndRule = configuredMode != AutoControlMode.DND
 
@@ -103,10 +106,10 @@ object AutoModeController {
     /**
      * 用户关闭自动模式时调用：彻底退出并移除规则、恢复静音前状态。
      */
-    fun cleanupOnDisable(
+    suspend fun cleanupOnDisable(
         context: Context,
         preferForegroundService: Boolean = false
-    ) = synchronized(lock) {
+    ) = mutex.withLock {
         cleanupOnDisableLocked(context, preferForegroundService)
     }
 
@@ -119,11 +122,11 @@ object AutoModeController {
      * - 当 `shouldBeModeOn == true` 且本应用尚未处于目标激活态时，进入对应模式；
      *   若已处于该激活态则不重复触发，避免覆盖用户在课中手动关闭的操作。
      */
-    fun reconcileState(
+    suspend fun reconcileState(
         context: Context,
         configuredMode: AutoControlMode,
         shouldBeModeOn: Boolean
-    ) = synchronized(lock) {
+    ) = mutex.withLock {
         when (configuredMode) {
             AutoControlMode.OFF -> {
                 cleanupOnDisableLocked(context, preferForegroundService = false)
@@ -154,7 +157,7 @@ object AutoModeController {
         }
     }
 
-    private fun cleanupOnDisableLocked(context: Context, preferForegroundService: Boolean) {
+    private suspend fun cleanupOnDisableLocked(context: Context, preferForegroundService: Boolean) {
         disableDndLocked(context, removeRule = true, onlyIfOwned = true)
         exitSilentLocked(context, onlyIfOwned = true, preferForegroundService = preferForegroundService)
     }
@@ -173,7 +176,6 @@ object AutoModeController {
             } else {
                 nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
             }
-            setActiveMode(context, AutoControlMode.DND.value)
             Log.i(TAG, "已开启上课勿扰模式")
         } catch (e: Exception) {
             Log.e(TAG, "开启上课勿扰模式失败", e)
@@ -187,9 +189,6 @@ object AutoModeController {
     ) {
         val nm = context.getSystemService<NotificationManager>() ?: return
         if (!nm.isNotificationPolicyAccessGranted) {
-            if (getActiveMode(context) == AutoControlMode.DND.value) {
-                setActiveMode(context, null)
-            }
             return
         }
 
@@ -198,12 +197,9 @@ object AutoModeController {
                 disableDndViaAutomaticRule(context, nm, removeRule)
                 cleanupLegacyImplicitRuleLocked(context)
             } else {
-                if (!onlyIfOwned || getActiveMode(context) == AutoControlMode.DND.value) {
+                if (!onlyIfOwned || isDndActive(context, nm)) {
                     nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
                 }
-            }
-            if (getActiveMode(context) == AutoControlMode.DND.value) {
-                setActiveMode(context, null)
             }
             Log.i(TAG, "已关闭上课勿扰模式 (removeRule=$removeRule)")
         } catch (e: Exception) {
@@ -243,11 +239,6 @@ object AutoModeController {
             .map { it.key }
             .toMutableSet()
 
-        val savedId = getSavedZenRuleId(context)
-        if (!savedId.isNullOrEmpty() && savedId != implicitId && rules.containsKey(savedId)) {
-            matchingIds.add(savedId)
-        }
-
         val inactiveSummary = context.getString(R.string.auto_mode_zen_rule_inactive_summary)
         for (ruleId in matchingIds) {
             val ruleCondId = rules[ruleId]?.conditionId ?: conditionId
@@ -267,9 +258,6 @@ object AutoModeController {
             }
         }
 
-        if (removeRule) {
-            setSavedZenRuleId(context, null)
-        }
     }
 
     /**
@@ -310,16 +298,10 @@ object AutoModeController {
         val implicitId = getImplicitZenRuleId(context)
         val rules = runCatching { nm.automaticZenRules }.getOrDefault(emptyMap())
 
-        val savedId = getSavedZenRuleId(context)
-        if (!savedId.isNullOrEmpty() && savedId != implicitId && rules.containsKey(savedId)) {
-            return savedId
-        }
-
         val existingEntry = rules.entries.firstOrNull { (id, rule) ->
             id != implicitId && rule.conditionId == conditionId
         }
         if (existingEntry != null) {
-            setSavedZenRuleId(context, existingEntry.key)
             return existingEntry.key
         }
 
@@ -342,7 +324,6 @@ object AutoModeController {
             .onFailure { e -> Log.e(TAG, "addAutomaticZenRule 异常", e) }
             .getOrNull()
         if (!newId.isNullOrEmpty()) {
-            setSavedZenRuleId(context, newId)
             Log.i(TAG, "已创建显式上课勿扰规则: $newId")
         }
         return newId
@@ -408,7 +389,7 @@ object AutoModeController {
         else -> ZenPolicy.PEOPLE_TYPE_NONE
     }
 
-    private fun enableSilentLocked(context: Context, preferForegroundService: Boolean) {
+    private suspend fun enableSilentLocked(context: Context, preferForegroundService: Boolean) {
         val audioManager = context.getSystemService<AudioManager>() ?: return
         val nm = context.getSystemService<NotificationManager>() ?: return
         if (!nm.isNotificationPolicyAccessGranted) {
@@ -417,13 +398,13 @@ object AutoModeController {
         }
 
         val currentRinger = audioManager.ringerMode
-        val wasAlreadySilentOwned = getActiveMode(context) == AutoControlMode.SILENT.value
+        val savedRingerMode = getSavedRingerMode()
+        val wasAlreadySilentOwned = savedRingerMode != null
 
         if (currentRinger == AudioManager.RINGER_MODE_SILENT) {
             if (!wasAlreadySilentOwned) {
-                saveRingerModeBeforeSilent(context, currentRinger)
+                saveRingerModeBeforeSilent(currentRinger)
             }
-            setActiveMode(context, AutoControlMode.SILENT.value)
             Log.d(TAG, "设备已处于静音模式，无需重复切换")
             return
         }
@@ -436,35 +417,30 @@ object AutoModeController {
         )
         if (applied) {
             if (!wasAlreadySilentOwned) {
-                saveRingerModeBeforeSilent(context, currentRinger)
+                saveRingerModeBeforeSilent(currentRinger)
             }
-            setActiveMode(context, AutoControlMode.SILENT.value)
         } else {
             Log.w(TAG, "未能将设备切换至静音模式（可能受后台音频策略限制）")
         }
     }
 
-    private fun exitSilentLocked(
+    private suspend fun exitSilentLocked(
         context: Context,
         onlyIfOwned: Boolean,
         preferForegroundService: Boolean
     ) {
-        val wasOwned = getActiveMode(context) == AutoControlMode.SILENT.value
+        val savedRingerMode = getSavedRingerMode()
+        val wasOwned = savedRingerMode != null
         if (onlyIfOwned && !wasOwned) return
 
-        val savedRinger = getSavedRingerMode(context)
-        val restoreMode = if (wasOwned && savedRinger in VALID_RINGER_MODES) {
-            savedRinger
-        } else {
-            AudioManager.RINGER_MODE_NORMAL
-        }
+        val restoreMode = savedRingerMode?.takeIf { it in VALID_RINGER_MODES }
+            ?: AudioManager.RINGER_MODE_NORMAL
 
         val audioManager = context.getSystemService<AudioManager>()
         val nm = context.getSystemService<NotificationManager>()
         if (audioManager == null || nm == null || !nm.isNotificationPolicyAccessGranted) {
             if (wasOwned) {
-                setActiveMode(context, null)
-                saveRingerModeBeforeSilent(context, UNSET_RINGER_MODE)
+                saveRingerModeBeforeSilent(null)
             }
             return
         }
@@ -484,8 +460,7 @@ object AutoModeController {
         }
 
         if (wasOwned && (appliedOrNotNeeded || preferForegroundService)) {
-            setActiveMode(context, null)
-            saveRingerModeBeforeSilent(context, UNSET_RINGER_MODE)
+            saveRingerModeBeforeSilent(null)
         }
     }
 
@@ -547,42 +522,48 @@ object AutoModeController {
     }
 
     private fun getZenConditionId(context: Context): Uri =
-        Uri.parse("condition://${context.packageName}/$ZEN_CONDITION_PATH")
+        "condition://${context.packageName}/$ZEN_CONDITION_PATH".toUri()
 
     private fun getImplicitZenRuleId(context: Context): String =
         "implicit_${context.packageName}"
 
-    private fun prefs(context: Context) =
-        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-
-    internal fun getActiveMode(context: Context): String? =
-        prefs(context).getString(KEY_ACTIVE_MODE, null)
-
-    private fun setActiveMode(context: Context, mode: String?) {
-        prefs(context).edit().apply {
-            if (mode == null) remove(KEY_ACTIVE_MODE) else putString(KEY_ACTIVE_MODE, mode)
-        }.commit()
+    private fun isDndActive(context: Context, nm: NotificationManager): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            isDndRuleActive(context, nm)
+        } else {
+            nm.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_PRIORITY
+        }
     }
 
-    private fun getSavedRingerMode(context: Context): Int =
-        prefs(context).getInt(KEY_SAVED_RINGER_MODE, UNSET_RINGER_MODE)
-
-    private fun saveRingerModeBeforeSilent(context: Context, ringerMode: Int) {
-        prefs(context).edit().apply {
-            if (ringerMode == UNSET_RINGER_MODE) {
-                remove(KEY_SAVED_RINGER_MODE)
-            } else {
-                putInt(KEY_SAVED_RINGER_MODE, ringerMode)
-            }
-        }.commit()
+    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    private fun isDndRuleActive(context: Context, nm: NotificationManager): Boolean {
+        val implicitId = getImplicitZenRuleId(context)
+        val conditionId = getZenConditionId(context)
+        val ruleId = runCatching { nm.automaticZenRules }
+            .getOrDefault(emptyMap())
+            .entries
+            .firstOrNull { (id, rule) -> id != implicitId && rule.conditionId == conditionId }
+            ?.key ?: return false
+        val conditionActive = runCatching {
+            nm.getAutomaticZenRuleState(ruleId) == Condition.STATE_TRUE
+        }.getOrDefault(false)
+        val filterActive = runCatching {
+            nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
+        }.getOrDefault(false)
+        return conditionActive && filterActive
     }
 
-    private fun getSavedZenRuleId(context: Context): String? =
-        prefs(context).getString(KEY_ZEN_RULE_ID, null)
+    internal suspend fun getActiveMode(context: Context): String? {
+        val nm = context.getSystemService<NotificationManager>()
+        if (nm != null && isDndActive(context, nm)) return AutoControlMode.DND.value
+        if (getSavedRingerMode() != null) return AutoControlMode.SILENT.value
+        return null
+    }
 
-    private fun setSavedZenRuleId(context: Context, ruleId: String?) {
-        prefs(context).edit().apply {
-            if (ruleId == null) remove(KEY_ZEN_RULE_ID) else putString(KEY_ZEN_RULE_ID, ruleId)
-        }.commit()
+    private suspend fun getSavedRingerMode(): Int? =
+        androidAppSettingsRepository.getSettings().first().ringerModeBeforeSilent
+
+    private suspend fun saveRingerModeBeforeSilent(ringerMode: Int?) {
+        androidAppSettingsRepository.updateSettings { it.copy(ringerModeBeforeSilent = ringerMode) }
     }
 }

@@ -106,6 +106,12 @@ class AndroidAppSettingsRepository(
             prefs[AndroidAppSettingsModel.KEY_COMPAT_WEARABLE_SYNC] = updated.compatWearableSync
             prefs[AndroidAppSettingsModel.KEY_AUTO_MODE_START_OFFSET_MINUTES] = updated.autoModeOffset.start
             prefs[AndroidAppSettingsModel.KEY_AUTO_MODE_END_OFFSET_MINUTES] = updated.autoModeOffset.end
+            val ringerModeBeforeSilent = updated.ringerModeBeforeSilent
+            if (ringerModeBeforeSilent == null) {
+                prefs.remove(AndroidAppSettingsModel.KEY_RINGER_MODE_BEFORE_SILENT)
+            } else {
+                prefs[AndroidAppSettingsModel.KEY_RINGER_MODE_BEFORE_SILENT] = ringerModeBeforeSilent
+            }
         }
     }
 }

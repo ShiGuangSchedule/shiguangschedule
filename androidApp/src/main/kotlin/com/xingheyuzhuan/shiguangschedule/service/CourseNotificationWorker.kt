@@ -10,74 +10,70 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.xingheyuzhuan.shiguangschedule.MainActivity
 import com.xingheyuzhuan.shiguangschedule.data.repository.AppSettingsRepository
-import com.xingheyuzhuan.shiguangschedule.data.repository.WidgetRepository
+import com.xingheyuzhuan.shiguangschedule.data.repository.ScheduleQueryRepository
 import kotlinx.coroutines.flow.first
 import org.koin.android.annotation.KoinWorker
-import java.time.LocalDate
+import java.time.Instant
 import java.time.LocalDateTime
-import java.time.LocalTime
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 /**
  * 课程提醒同步服务
- *
  */
 @KoinWorker
 class CourseNotificationWorker(
     appContext: Context,
     workerParams: WorkerParameters,
     private val appSettingsRepository: AppSettingsRepository,
-    private val widgetRepository: WidgetRepository
+    private val scheduleQueryRepository: ScheduleQueryRepository
 ) : CoroutineWorker(appContext, workerParams) {
 
     private val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
     companion object {
         private const val TAG = "CourseNotificationWorker"
-        private const val WIDGET_SYNC_DAYS = 7L
 
         private const val ALARM_SLOT_START_ID = 50010
         private const val ALARM_SLOT_COUNT = 101
+        private const val REMINDER_SESSION_COUNT = 10
+
+        const val KEY_MIN_REFERENCE_TIME_MILLIS = "min_reference_time_millis"
     }
 
     override suspend fun doWork(): Result {
         return try {
             val appSettings = appSettingsRepository.getAppSettings().first()
 
-            // 论开关状态，先清空 50010 - 50110 范围内的所有旧闹钟槽位
             cancelAllAlarms()
 
-            // 如果开关没开，清理完直接结束
             if (!appSettings.reminderEnabled) return Result.success()
 
             val remindBeforeMinutes = appSettings.remindBeforeMinutes
             val now = LocalDateTime.now()
-            val startDate = now.toLocalDate().format(DateTimeFormatter.ISO_LOCAL_DATE)
-            val endDate = now.toLocalDate().plusDays(WIDGET_SYNC_DAYS).format(DateTimeFormatter.ISO_LOCAL_DATE)
-
-            // 获取未来课程
-            val coursesToRemind = widgetRepository.getWidgetCoursesByDateRange(startDate, endDate).first()
-                .filter { !it.isSkipped }
+            val minReferenceMillis = inputData.getLong(KEY_MIN_REFERENCE_TIME_MILLIS, 0L)
+            val referenceTime = if (minReferenceMillis > 0L) {
+                val minReference = Instant.ofEpochMilli(minReferenceMillis)
+                    .atZone(ZoneId.systemDefault())
+                    .toLocalDateTime()
+                if (minReference.isAfter(now)) minReference else now
+            } else {
+                now
+            }
 
             val zoneId = ZoneId.systemDefault()
+            val upcomingCourses = scheduleQueryRepository.getNextNotificationCourses(REMINDER_SESSION_COUNT)
 
-            // 按顺序为未来课程分配槽位并设置闹钟
-            coursesToRemind.take(ALARM_SLOT_COUNT).forEachIndexed { index, course ->
-                if (course.startTime.isBlank()) return@forEachIndexed
+            upcomingCourses.take(ALARM_SLOT_COUNT).forEachIndexed { index, course ->
                 val startDT = runCatching {
-                    val courseDate = LocalDate.parse(course.date)
-                    LocalDateTime.of(courseDate, LocalTime.parse(course.startTime))
+                    LocalDateTime.parse(course.start.toString())
                 }.onFailure { e ->
-                    Log.w(TAG, "忽略时间格式异常的提醒课程 ${course.id}: ${course.startTime}", e)
+                    Log.w(TAG, "忽略时间格式异常的提醒课程 ${course.name}: ${course.start}", e)
                 }.getOrNull() ?: return@forEachIndexed
 
                 val remindTime = startDT.minusMinutes(remindBeforeMinutes.toLong())
-
-                if (remindTime.isAfter(now)) {
+                if (remindTime.isAfter(referenceTime)) {
                     setAlarmInternal(
                         requestCode = ALARM_SLOT_START_ID + index,
-                        courseId = course.id,
                         triggerTime = remindTime.atZone(zoneId).toInstant().toEpochMilli(),
                         name = course.name,
                         position = course.position,
@@ -95,7 +91,6 @@ class CourseNotificationWorker(
 
     private fun setAlarmInternal(
         requestCode: Int,
-        courseId: String,
         triggerTime: Long,
         name: String,
         position: String,
@@ -109,10 +104,10 @@ class CourseNotificationWorker(
         val intent = Intent(applicationContext, CourseAlarmReceiver::class.java).apply {
             this.action = CourseAlarmReceiver.ACTION_COURSE_REMIND
             putExtra(CourseAlarmReceiver.EXTRA_ALARM_SLOT_ID, requestCode)
-            putExtra(CourseAlarmReceiver.EXTRA_COURSE_ID, courseId)
             putExtra(CourseAlarmReceiver.EXTRA_COURSE_NAME, name)
             putExtra(CourseAlarmReceiver.EXTRA_COURSE_POSITION, position)
             putExtra(CourseAlarmReceiver.EXTRA_COURSE_TEACHER, teacher)
+            putExtra(CourseAlarmReceiver.EXTRA_ALARM_TRIGGER_TIME, triggerTime)
         }
 
         val pendingIntent = PendingIntent.getBroadcast(

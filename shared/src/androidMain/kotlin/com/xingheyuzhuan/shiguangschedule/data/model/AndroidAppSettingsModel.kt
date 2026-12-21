@@ -57,13 +57,20 @@ data class AndroidAppSettingsModel(
     val compatWearableSync: Boolean = false,
 
     /** 自动模式时间偏移 */
-    val autoModeOffset: AutoModeOffset = AutoModeOffset()
+    val autoModeOffset: AutoModeOffset = AutoModeOffset(),
+
+    /**
+     * 自动静音前的铃声模式（AudioManager.RINGER_MODE_*）。
+     * null 表示当前未处于自动静音接管状态。
+     */
+    val ringerModeBeforeSilent: Int? = null
 ) {
     companion object {
         val KEY_AUTO_CONTROL_MODE = stringPreferencesKey("auto_control_mode")
         val KEY_COMPAT_WEARABLE_SYNC = booleanPreferencesKey("compat_wearable_sync")
         val KEY_AUTO_MODE_START_OFFSET_MINUTES = intPreferencesKey("auto_mode_start_offset_minutes")
         val KEY_AUTO_MODE_END_OFFSET_MINUTES = intPreferencesKey("auto_mode_end_offset_minutes")
+        val KEY_RINGER_MODE_BEFORE_SILENT = intPreferencesKey("ringer_mode_before_silent")
 
         /** 从 Preferences 中解析出模型，缺失键时使用默认值。 */
         fun fromPreferences(prefs: Preferences): AndroidAppSettingsModel {
@@ -74,7 +81,8 @@ data class AndroidAppSettingsModel(
                 autoModeOffset = AutoModeOffset(
                     start = prefs[KEY_AUTO_MODE_START_OFFSET_MINUTES] ?: d.autoModeOffset.start,
                     end = prefs[KEY_AUTO_MODE_END_OFFSET_MINUTES] ?: d.autoModeOffset.end
-                )
+                ),
+                ringerModeBeforeSilent = prefs[KEY_RINGER_MODE_BEFORE_SILENT]
             )
         }
     }
