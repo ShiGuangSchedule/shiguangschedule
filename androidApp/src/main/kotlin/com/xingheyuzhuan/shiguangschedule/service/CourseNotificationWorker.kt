@@ -64,8 +64,14 @@ class CourseNotificationWorker(
 
             // 按顺序为未来课程分配槽位并设置闹钟
             coursesToRemind.take(ALARM_SLOT_COUNT).forEachIndexed { index, course ->
-                val courseDate = LocalDate.parse(course.date)
-                val startDT = LocalDateTime.of(courseDate, LocalTime.parse(course.startTime))
+                if (course.startTime.isBlank()) return@forEachIndexed
+                val startDT = runCatching {
+                    val courseDate = LocalDate.parse(course.date)
+                    LocalDateTime.of(courseDate, LocalTime.parse(course.startTime))
+                }.onFailure { e ->
+                    Log.w(TAG, "忽略时间格式异常的提醒课程 ${course.id}: ${course.startTime}", e)
+                }.getOrNull() ?: return@forEachIndexed
+
                 val remindTime = startDT.minusMinutes(remindBeforeMinutes.toLong())
 
                 if (remindTime.isAfter(now)) {

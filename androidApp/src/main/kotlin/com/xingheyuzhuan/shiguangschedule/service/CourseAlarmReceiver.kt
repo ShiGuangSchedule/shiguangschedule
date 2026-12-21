@@ -7,7 +7,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
-import android.media.AudioManager
 import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -39,6 +38,7 @@ class CourseAlarmReceiver : BroadcastReceiver(), KoinComponent {
         const val EXTRA_COURSE_ID = "course_id"
 
         const val EXTRA_ALARM_SLOT_ID = "EXTRA_ALARM_SLOT_ID"
+        const val EXTRA_ALARM_TRIGGER_TIME = "EXTRA_ALARM_TRIGGER_TIME"
 
         const val ACTION_DISMISS_NOTIFICATION = "com.xingheyuzhuan.shiguangschedule.ACTION_DISMISS_NOTIFICATION"
         const val ACTION_COURSE_REMIND = "com.xingheyuzhuan.shiguangschedule.ACTION_COURSE_REMIND"
@@ -48,22 +48,18 @@ class CourseAlarmReceiver : BroadcastReceiver(), KoinComponent {
         private const val TAG = "CourseAlarmReceiver"
 
         fun toggleMode(context: Context, enableMode: Boolean, modeType: AutoControlMode) {
-            val audioManager = context.getSystemService<AudioManager>()
-            val notificationManager = context.getSystemService<NotificationManager>()
-            if (audioManager == null || notificationManager == null) return
-            if (!notificationManager.isNotificationPolicyAccessGranted) return
-            when (modeType) {
-                AutoControlMode.OFF -> Unit
-                AutoControlMode.DND -> {
-                    notificationManager.setInterruptionFilter(
-                        if (enableMode) NotificationManager.INTERRUPTION_FILTER_PRIORITY
-                        else NotificationManager.INTERRUPTION_FILTER_ALL
-                    )
-                }
-                AutoControlMode.SILENT -> {
-                    audioManager.ringerMode = if (enableMode) AudioManager.RINGER_MODE_SILENT
-                    else AudioManager.RINGER_MODE_NORMAL
-                }
+            if (enableMode) {
+                AutoModeController.enterMode(
+                    context = context,
+                    modeType = modeType,
+                    preferForegroundService = true
+                )
+            } else {
+                AutoModeController.exitOnClassEnd(
+                    context = context,
+                    configuredMode = modeType,
+                    preferForegroundService = true
+                )
             }
         }
     }
@@ -101,7 +97,13 @@ class CourseAlarmReceiver : BroadcastReceiver(), KoinComponent {
                             toggleMode(ctx, true, modeToUse)
                         } else {
                             toggleMode(ctx, false, modeToUse)
-                            DndSchedulerWorker.enqueueWork(ctx)
+                            val triggerTime = safeIntent.getLongExtra(EXTRA_ALARM_TRIGGER_TIME, 0L)
+                            val minRefMillis = if (triggerTime > 0L) triggerTime + 1_000L else 0L
+                            DndSchedulerWorker.enqueueWork(
+                                context = ctx,
+                                expedited = true,
+                                minReferenceTimeMillis = minRefMillis
+                            )
                         }
                     } else {
                         val slotId = safeIntent.getIntExtra(EXTRA_ALARM_SLOT_ID, -1)

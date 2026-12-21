@@ -45,4 +45,11 @@
     <string name="text_no_course">No courses</string>
     <string name="widget_course_remaining_count">%1$d left</string>
     <string name="intent_import_course_table">Import Schedule</string>
+
+    <string name="auto_mode_service_channel_name">Auto class mode switcher</string>
+    <string name="auto_mode_service_notification_title">Updating class silent mode</string>
+    <string name="auto_mode_zen_rule_name">Auto Class DND</string>
+    <string name="auto_mode_zen_rule_trigger_desc">Managed by Shiguang Schedule</string>
+    <string name="auto_mode_zen_rule_active_summary">Class DND active</string>
+    <string name="auto_mode_zen_rule_inactive_summary">Class DND inactive</string>
 </resources>

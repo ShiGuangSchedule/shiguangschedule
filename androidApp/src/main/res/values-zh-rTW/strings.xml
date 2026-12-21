@@ -46,4 +46,11 @@
     <string name="widget_course_remaining_count">剩餘 %1$d 節</string>
 
     <string name="intent_import_course_table">匯入課表</string>
+
+    <string name="auto_mode_service_channel_name">上課自動模式切換</string>
+    <string name="auto_mode_service_notification_title">正在切換上課靜音狀態</string>
+    <string name="auto_mode_zen_rule_name">上課自動勿擾</string>
+    <string name="auto_mode_zen_rule_trigger_desc">由拾光課程表自動管理</string>
+    <string name="auto_mode_zen_rule_active_summary">上課勿擾已啟用</string>
+    <string name="auto_mode_zen_rule_inactive_summary">上課勿擾已停用</string>
 </resources>

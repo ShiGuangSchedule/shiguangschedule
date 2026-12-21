@@ -1,5 +1,6 @@
 package com.xingheyuzhuan.shiguangschedule.data.sync
 
+import android.app.AlarmManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -11,6 +12,7 @@ import com.xingheyuzhuan.shiguangschedule.data.repository.AndroidAppSettingsRepo
 import com.xingheyuzhuan.shiguangschedule.data.repository.StyleSettingsRepository
 import com.xingheyuzhuan.shiguangschedule.service.CourseNotificationWorker
 import com.xingheyuzhuan.shiguangschedule.service.DndSchedulerWorker
+import com.xingheyuzhuan.shiguangschedule.widget.WorkManagerHelper
 import com.xingheyuzhuan.shiguangschedule.widget.updateAllWidgets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +20,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -71,6 +74,7 @@ class SyncManager(
                 )
             }
             .distinctUntilChanged()
+            .drop(1)
             .debounce(300L.milliseconds)
             .onEach {
                 Log.d("SyncManager", "收到 Android 专属配置变更，正在重新调度 DND 与通知任务...")
@@ -79,6 +83,7 @@ class SyncManager(
             }
             .launchIn(scope)
 
+        WorkManagerHelper.scheduleFullDataSync(appContext)
         Log.d("SyncManager", "Android 平台同步调度器初始化完毕。")
     }
 
@@ -97,11 +102,20 @@ internal fun enqueueCourseNotificationWorker(context: Context) {
     )
 }
 
-/** 设备重启后重新调度全部闹钟 */
+/** 设备重启、应用更新、时间/时区变更或精确闹钟授权后重新调度全部闹钟并校准自动模式状态 */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        val action = intent.action ?: return
+        val isSupported = action == Intent.ACTION_BOOT_COMPLETED ||
+                action == Intent.ACTION_MY_PACKAGE_REPLACED ||
+                action == Intent.ACTION_TIME_CHANGED ||
+                action == Intent.ACTION_TIMEZONE_CHANGED ||
+                action == AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED
+        if (!isSupported) return
+
+        Log.i("BootReceiver", "收到系统事件 $action，正在恢复闹钟调度与自动模式状态校准")
+        WorkManagerHelper.scheduleFullDataSync(context)
         enqueueCourseNotificationWorker(context)
-        DndSchedulerWorker.enqueueWork(context)
+        DndSchedulerWorker.enqueueWork(context, expedited = true)
     }
 }
