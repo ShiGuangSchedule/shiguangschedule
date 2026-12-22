@@ -7,7 +7,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
-import android.media.AudioManager
 import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -16,7 +15,7 @@ import com.xingheyuzhuan.shiguangschedule.MainActivity
 import com.xingheyuzhuan.shiguangschedule.R
 import com.xingheyuzhuan.shiguangschedule.data.model.AutoControlMode
 import com.xingheyuzhuan.shiguangschedule.data.repository.AndroidAppSettingsRepository
-import com.xingheyuzhuan.shiguangschedule.data.sync.CourseNotificationScheduler
+import com.xingheyuzhuan.shiguangschedule.data.sync.NotificationAndModeScheduler
 import com.xingheyuzhuan.shiguangschedule.widget.updateAllWidgets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,7 +30,7 @@ import org.koin.core.component.inject
 class CourseAlarmReceiver : BroadcastReceiver(), KoinComponent {
 
     private val androidAppSettingsRepository: AndroidAppSettingsRepository by inject()
-    private val courseNotificationScheduler: CourseNotificationScheduler by inject()
+    private val notificationAndModeScheduler: NotificationAndModeScheduler by inject()
 
     companion object {
         const val NOTIFICATION_CHANNEL_ID = "course_notification_channel"
@@ -49,23 +48,19 @@ class CourseAlarmReceiver : BroadcastReceiver(), KoinComponent {
 
         private const val TAG = "CourseAlarmReceiver"
 
-        fun toggleMode(context: Context, enableMode: Boolean, modeType: AutoControlMode) {
-            val audioManager = context.getSystemService<AudioManager>()
-            val notificationManager = context.getSystemService<NotificationManager>()
-            if (audioManager == null || notificationManager == null) return
-            if (!notificationManager.isNotificationPolicyAccessGranted) return
-            when (modeType) {
-                AutoControlMode.OFF -> Unit
-                AutoControlMode.DND -> {
-                    notificationManager.setInterruptionFilter(
-                        if (enableMode) NotificationManager.INTERRUPTION_FILTER_PRIORITY
-                        else NotificationManager.INTERRUPTION_FILTER_ALL
-                    )
-                }
-                AutoControlMode.SILENT -> {
-                    audioManager.ringerMode = if (enableMode) AudioManager.RINGER_MODE_SILENT
-                    else AudioManager.RINGER_MODE_NORMAL
-                }
+        suspend fun toggleMode(context: Context, enableMode: Boolean, modeType: AutoControlMode) {
+            if (enableMode) {
+                AutoModeController.enterMode(
+                    context = context,
+                    modeType = modeType,
+                    preferForegroundService = true
+                )
+            } else {
+                AutoModeController.exitOnClassEnd(
+                    context = context,
+                    configuredMode = modeType,
+                    preferForegroundService = true
+                )
             }
         }
     }
@@ -103,7 +98,13 @@ class CourseAlarmReceiver : BroadcastReceiver(), KoinComponent {
                             toggleMode(ctx, true, modeToUse)
                         } else {
                             toggleMode(ctx, false, modeToUse)
-                            DndSchedulerWorker.enqueueWork(ctx)
+                            val triggerTime = safeIntent.getLongExtra(EXTRA_ALARM_TRIGGER_TIME, 0L)
+                            val minRefMillis = if (triggerTime > 0L) triggerTime + 1_000L else 0L
+                            DndSchedulerWorker.enqueueWork(
+                                context = ctx,
+                                expedited = true,
+                                minReferenceTimeMillis = minRefMillis
+                            )
                         }
                     } else {
                         val slotId = safeIntent.getIntExtra(EXTRA_ALARM_SLOT_ID, -1)
@@ -118,7 +119,10 @@ class CourseAlarmReceiver : BroadcastReceiver(), KoinComponent {
 
                         val triggerTime = safeIntent.getLongExtra(EXTRA_ALARM_TRIGGER_TIME, 0L)
                         val minRefMillis = if (triggerTime > 0L) triggerTime + 1_000L else 0L
-                        courseNotificationScheduler.reschedule(minReferenceTimeMillis = minRefMillis)
+                        notificationAndModeScheduler.reschedule(
+                            minReferenceTimeMillis = minRefMillis,
+                            initialDelaySeconds = 5L
+                        )
                     }
                 } catch (e: Exception) {
                     Log.e(TAG, "onReceive 异常", e)

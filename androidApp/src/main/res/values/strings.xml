@@ -50,4 +50,11 @@
     <string name="text_no_course">无课程</string>
     <string name="intent_import_course_table">导入课表</string>
 
+    <string name="auto_mode_service_channel_name">上课自动模式切换</string>
+    <string name="auto_mode_service_notification_title">正在切换上课静音状态</string>
+    <string name="auto_mode_zen_rule_name">上课自动勿扰</string>
+    <string name="auto_mode_zen_rule_trigger_desc">由拾光课程表自动管理</string>
+    <string name="auto_mode_zen_rule_active_summary">上课勿扰已启用</string>
+    <string name="auto_mode_zen_rule_inactive_summary">上课勿扰已停用</string>
+
 </resources>
