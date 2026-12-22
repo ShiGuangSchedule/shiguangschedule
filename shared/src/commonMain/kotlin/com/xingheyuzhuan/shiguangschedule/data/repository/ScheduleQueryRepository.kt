@@ -148,7 +148,7 @@ class ScheduleQueryRepository(
             }
             nextDate = nextDate.plus(1, DateTimeUnit.DAY)
         }
-        return todayCourses
+        return todayCourses.sortedBy { it.start }
     }
 
 }
