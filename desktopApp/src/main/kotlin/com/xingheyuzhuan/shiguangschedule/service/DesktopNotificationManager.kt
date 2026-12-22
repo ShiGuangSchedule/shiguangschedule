@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.datetime.toJavaLocalDateTime
 import org.jetbrains.compose.resources.getString
 import org.koin.core.annotation.Single
 import shiguangschedule.shared.generated.resources.Res
@@ -44,10 +45,6 @@ class DesktopNotificationManager(
     private val scheduleMutex = Mutex()
     private val logger = Logger.getLogger("DesktopNotificationManager")
 
-    companion object {
-        private const val REMINDER_SESSION_COUNT = 10
-    }
-
     init {
         NotificationManager.initialize()
 
@@ -59,7 +56,7 @@ class DesktopNotificationManager(
             scheduleQueryRepository.observeScheduleDataChanges(),
             rescheduleTrigger,
         )
-            .debounce(100L.milliseconds)
+            .debounce(1000L.milliseconds)
             .onEach { scheduleNotifications() }
             .launchIn(scope)
     }
@@ -76,26 +73,24 @@ class DesktopNotificationManager(
 
                     val remindBeforeMinutes = appSettings.remindBeforeMinutes.toLong()
                     val now = LocalDateTime.now()
-                    val courses = scheduleQueryRepository.getNextNotificationCourses(REMINDER_SESSION_COUNT)
+                    val courses = scheduleQueryRepository.getCurrentAndNextCourses()
 
                     cancelAllJobs()
 
                     courses.forEachIndexed { index, course ->
-                        val startDateTime = runCatching {
-                            LocalDateTime.parse(course.start.toString())
-                        }.onFailure { e ->
-                            logger.warning("忽略时间格式异常的提醒课程 ${course.name}: ${course.start} (${e.message})")
-                        }.getOrNull() ?: return@forEachIndexed
+                        val startDateTime = course.start.toJavaLocalDateTime()
 
                         val remindDateTime = startDateTime.minusMinutes(remindBeforeMinutes)
                         val delayMillis = ChronoUnit.MILLIS.between(now, remindDateTime)
                         if (delayMillis > 0) {
+                            val key = "$index-${course.start}-${course.name}"
                             val job = scope.launch {
                                 delay(delayMillis.milliseconds)
+                                scheduledJobs.remove(key)
                                 sendCourseNotification(course.name, course.position, course.teacher)
                                 rescheduleTrigger.tryEmit(Unit)
                             }
-                            scheduledJobs["$index-${course.start}-${course.name}"] = job
+                            scheduledJobs[key] = job
                         }
                     }
                 } catch (e: Exception) {

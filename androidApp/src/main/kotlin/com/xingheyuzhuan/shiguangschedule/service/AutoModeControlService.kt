@@ -16,12 +16,7 @@ import androidx.core.content.getSystemService
 import com.xingheyuzhuan.shiguangschedule.R
 
 /**
- * 瞬时前台服务，用于在 Android 17+ 的后台音频加固（Background Audio Hardening）
- * 策略下安全执行 [AudioManager.setRingerMode]。
- *
- * 在 Android 17 上，无前台服务的后台 BroadcastReceiver 调用 setRingerMode 会被系统以
- * `AudioHardening (level: partial)` 静默丢弃；通过由 AlarmClock 唤醒的 specialUse 前台服务
- * 可满足 `level: partial` 要求并在毫秒级完成切换后立即退出。
+ * 瞬时前台服务，用于执行 [AudioManager.setRingerMode] 切换。
  */
 class AutoModeControlService : Service() {
 
@@ -102,8 +97,7 @@ class AutoModeControlService : Service() {
         }
 
         val before = audioManager.ringerMode
-        // 在 Android 的 ZenModeHelper 中，直接从 VIBRATE -> SILENT 会保留 internal=VIBRATE，
-        // 先切经 NORMAL 再切到 SILENT 才能真正将 internal 与 external 都置为 SILENT（彻底静音无振动）。
+        // 先经过 NORMAL 再切换到 SILENT，确保内部与外部铃声模式都变为静音。
         if (targetRingerMode == AudioManager.RINGER_MODE_SILENT && before == AudioManager.RINGER_MODE_VIBRATE) {
             audioManager.ringerMode = AudioManager.RINGER_MODE_NORMAL
         }

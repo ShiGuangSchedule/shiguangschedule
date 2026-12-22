@@ -43,6 +43,17 @@ data class AutoModeOffset(
 )
 
 /**
+ * 自动模式状态。
+ *
+ * @property ringerModeBeforeSilent 自动静音前的铃声模式（AudioManager.RINGER_MODE_*），null 表示当前未处于自动静音接管状态
+ * @property autoDndActive 当前勿扰是否由自动模式开启
+ */
+data class AutoModeState(
+    val ringerModeBeforeSilent: Int? = null,
+    val autoDndActive: Boolean = false,
+)
+
+/**
  * Android 平台专属应用设置业务模型。
  */
 data class AndroidAppSettingsModel(
@@ -59,11 +70,8 @@ data class AndroidAppSettingsModel(
     /** 自动模式时间偏移 */
     val autoModeOffset: AutoModeOffset = AutoModeOffset(),
 
-    /**
-     * 自动静音前的铃声模式（AudioManager.RINGER_MODE_*）。
-     * null 表示当前未处于自动静音接管状态。
-     */
-    val ringerModeBeforeSilent: Int? = null
+    /** 自动模式状态 */
+    val autoModeState: AutoModeState = AutoModeState()
 ) {
     companion object {
         val KEY_AUTO_CONTROL_MODE = stringPreferencesKey("auto_control_mode")
@@ -71,6 +79,7 @@ data class AndroidAppSettingsModel(
         val KEY_AUTO_MODE_START_OFFSET_MINUTES = intPreferencesKey("auto_mode_start_offset_minutes")
         val KEY_AUTO_MODE_END_OFFSET_MINUTES = intPreferencesKey("auto_mode_end_offset_minutes")
         val KEY_RINGER_MODE_BEFORE_SILENT = intPreferencesKey("ringer_mode_before_silent")
+        val KEY_AUTO_DND_ACTIVE = booleanPreferencesKey("auto_dnd_active")
 
         /** 从 Preferences 中解析出模型，缺失键时使用默认值。 */
         fun fromPreferences(prefs: Preferences): AndroidAppSettingsModel {
@@ -82,7 +91,10 @@ data class AndroidAppSettingsModel(
                     start = prefs[KEY_AUTO_MODE_START_OFFSET_MINUTES] ?: d.autoModeOffset.start,
                     end = prefs[KEY_AUTO_MODE_END_OFFSET_MINUTES] ?: d.autoModeOffset.end
                 ),
-                ringerModeBeforeSilent = prefs[KEY_RINGER_MODE_BEFORE_SILENT]
+                autoModeState = AutoModeState(
+                    ringerModeBeforeSilent = prefs[KEY_RINGER_MODE_BEFORE_SILENT],
+                    autoDndActive = prefs[KEY_AUTO_DND_ACTIVE] ?: d.autoModeState.autoDndActive
+                )
             )
         }
     }

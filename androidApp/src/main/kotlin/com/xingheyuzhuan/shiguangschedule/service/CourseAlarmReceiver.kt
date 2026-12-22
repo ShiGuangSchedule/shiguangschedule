@@ -119,7 +119,10 @@ class CourseAlarmReceiver : BroadcastReceiver(), KoinComponent {
 
                         val triggerTime = safeIntent.getLongExtra(EXTRA_ALARM_TRIGGER_TIME, 0L)
                         val minRefMillis = if (triggerTime > 0L) triggerTime + 1_000L else 0L
-                        notificationAndModeScheduler.reschedule(minReferenceTimeMillis = minRefMillis)
+                        notificationAndModeScheduler.reschedule(
+                            minReferenceTimeMillis = minRefMillis,
+                            initialDelaySeconds = 5L
+                        )
                     }
                 } catch (e: Exception) {
                     Log.e(TAG, "onReceive 异常", e)

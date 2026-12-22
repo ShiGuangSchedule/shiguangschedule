@@ -21,16 +21,14 @@ import com.xingheyuzhuan.shiguangschedule.MainActivity
 import com.xingheyuzhuan.shiguangschedule.data.model.AutoControlMode
 import com.xingheyuzhuan.shiguangschedule.data.model.AutoModeOffset
 import com.xingheyuzhuan.shiguangschedule.data.repository.AndroidAppSettingsRepository
-import com.xingheyuzhuan.shiguangschedule.data.repository.WidgetRepository
+import com.xingheyuzhuan.shiguangschedule.data.repository.ScheduleQueryRepository
 import kotlinx.coroutines.flow.first
+import kotlinx.datetime.toJavaLocalDateTime
+import kotlinx.datetime.toKotlinLocalDateTime
 import org.koin.android.annotation.KoinWorker
 import java.time.Instant
-import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.LocalTime
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /**
  * 纯函数日程区间计算器，负责合并重叠/相邻课程、施加时间偏移并推算当前状态与下一次闹钟时间。
@@ -116,7 +114,7 @@ class DndSchedulerWorker(
     appContext: Context,
     workerParams: WorkerParameters,
     private val androidAppSettingsRepository: AndroidAppSettingsRepository,
-    private val widgetRepository: WidgetRepository
+    private val scheduleQueryRepository: ScheduleQueryRepository
 ) : CoroutineWorker(appContext, workerParams) {
 
     private val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -126,9 +124,7 @@ class DndSchedulerWorker(
     companion object {
         const val DND_SCHEDULER_WORK_TAG = "dnd_scheduler_worker_tag"
         private const val TAG = "DndSchedulerWorker"
-        private const val DND_SCHEDULER_CHECK_DAYS = 7L
         private const val KEY_MIN_REFERENCE_TIME_MILLIS = "min_reference_time_millis"
-        private val DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.ROOT)
 
         // 50000 作为基准 ID
         private const val DND_ALARM_ID_BASE = 50000
@@ -192,13 +188,13 @@ class DndSchedulerWorker(
         }
 
         val offset = androidSettings.autoModeOffset
-        val blocks = loadOffsetBlocks(referenceTime, DND_SCHEDULER_CHECK_DAYS, offset)
-        // 若本应用当前已处于对应激活态，给予 5 秒提前容差，避免 AlarmManager 略早触发时与后台校准竞态
+        val blocks = loadOffsetBlocks(referenceTime, offset)
+        // 已处于对应激活态时，给予 5 秒提前容差
         val graceSeconds = if (AutoModeController.getActiveMode(applicationContext) == configuredMode.value) 5L else 0L
         val shouldBeModeOn = DndScheduleCalculator.isInActiveBlock(blocks, referenceTime, graceSeconds)
         Log.d(TAG, "当前模式状态校准：configured=$configuredMode, shouldBeModeOn=$shouldBeModeOn")
 
-        // 执行实际状态校准，确保非上课时间/开机恢复/课表变更时及时退出勿扰与静音并清理旧版隐式规则
+        // 校准当前自动模式状态
         AutoModeController.reconcileState(
             context = applicationContext,
             configuredMode = configuredMode,
@@ -220,28 +216,16 @@ class DndSchedulerWorker(
         return Result.success()
     }
 
-    /** 加载覆盖昨天（处理跨午夜延后偏移）至未来数天的课程并计算偏移块。 */
+    /** 加载参考日期当天及下一个有课日期的课程区间，并计算偏移块。 */
     private suspend fun loadOffsetBlocks(
         referenceTime: LocalDateTime,
-        checkDays: Long,
         offset: AutoModeOffset
     ): List<Pair<LocalDateTime, LocalDateTime>> {
-        val startDate = referenceTime.toLocalDate().minusDays(1).format(DATE_FORMATTER)
-        val endDate = referenceTime.toLocalDate().plusDays(checkDays - 1).format(DATE_FORMATTER)
-
-        val rawIntervals = widgetRepository.getWidgetCoursesByDateRange(startDate, endDate).first()
-            .filter { !it.isSkipped }
-            .mapNotNull { course ->
-                if (course.startTime.isBlank() || course.endTime.isBlank()) return@mapNotNull null
-                runCatching {
-                    val date = LocalDate.parse(course.date, DATE_FORMATTER)
-                    val start = date.atTime(LocalTime.parse(course.startTime))
-                    val end = date.atTime(LocalTime.parse(course.endTime))
-                    start to end
-                }.onFailure { e ->
-                    Log.w(TAG, "忽略时间格式异常的课程 ${course.id}: ${course.startTime}-${course.endTime}", e)
-                }.getOrNull()
-            }
+        val rawIntervals = scheduleQueryRepository.getCurrentAndNextCourses(
+            date = referenceTime.toKotlinLocalDateTime().date,
+        ).map { course ->
+            course.start.toJavaLocalDateTime() to course.end.toJavaLocalDateTime()
+        }
 
         return DndScheduleCalculator.buildOffsetBlocks(rawIntervals, offset)
     }

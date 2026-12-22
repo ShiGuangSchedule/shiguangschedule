@@ -25,15 +25,7 @@ import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
 /**
- * 上课自动模式（勿扰 / 静音）的统一控制器。
- *
- * 解决两个核心平台问题：
- * 1. Android 15+ 使用显式 [AutomaticZenRule] 管理勿扰状态，
- *    并在退出、关闭或状态校准时将规则置为 [Condition.STATE_FALSE]（以及清理旧版遗留的
- *    `implicit_<packageName>` 规则），彻底杜绝重启后系统 `readXml` 重新拉起勿扰模式。
- * 2. Android 17+ 后台音频加固拦截后台 BroadcastReceiver 直接调用
- *    [AudioManager.setRingerMode]，通过瞬时 `specialUse` 前台服务 [AutoModeControlService]
- *    完成静音与恢复，并记录/还原上课前的原始铃声模式（如正常或振动）。
+ * 上课自动模式控制器，统一管理勿扰与静音状态。
  */
 object AutoModeController : KoinComponent {
 
@@ -72,7 +64,7 @@ object AutoModeController : KoinComponent {
 
     /**
      * 闹钟触发：下课退出自动模式。
-     * 无论用户上课期间是否切换了配置模式，都会清理当前激活的自动模式并保证勿扰规则置为非激活态。
+     * 清理当前激活的自动模式并关闭本应用的勿扰规则。
      */
     suspend fun exitOnClassEnd(
         context: Context,
@@ -82,7 +74,7 @@ object AutoModeController : KoinComponent {
         val activeMode = getActiveMode(context)
         val shouldRemoveDndRule = configuredMode != AutoControlMode.DND
 
-        // 无论配置是否已切换，先确保本应用勿扰规则已退出，避免遗留 STATE_TRUE
+        // 先关闭本应用的勿扰规则
         val dndOnlyIfOwned = Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM &&
                 configuredMode != AutoControlMode.DND
         disableDndLocked(
@@ -91,7 +83,7 @@ object AutoModeController : KoinComponent {
             onlyIfOwned = dndOnlyIfOwned
         )
 
-        // 如果当前激活过静音，或当前配置仍为静音模式（兼容旧版本升级后首次下课），则恢复铃声模式
+        // 当前激活过静音或配置为静音模式时，恢复铃声模式
         val shouldExitSilent = activeMode == AutoControlMode.SILENT.value ||
                 configuredMode == AutoControlMode.SILENT
         if (shouldExitSilent) {
@@ -104,7 +96,7 @@ object AutoModeController : KoinComponent {
     }
 
     /**
-     * 用户关闭自动模式时调用：彻底退出并移除规则、恢复静音前状态。
+     * 关闭自动模式：退出当前模式并移除勿扰规则。
      */
     suspend fun cleanupOnDisable(
         context: Context,
@@ -114,13 +106,10 @@ object AutoModeController : KoinComponent {
     }
 
     /**
-     * 调度器 / 开机 / 课表变更时的状态校准。
+     * 根据课表状态校准当前自动模式。
      *
-     * 特别处理：
-     * - 当 `shouldBeModeOn == false` 时，强制确保本应用的勿扰规则为 `STATE_FALSE` 并清理旧版 `implicit_` 规则；
-     *   若本应用之前切换过静音，则恢复原铃声模式。
-     * - 当 `shouldBeModeOn == true` 且本应用尚未处于目标激活态时，进入对应模式；
-     *   若已处于该激活态则不重复触发，避免覆盖用户在课中手动关闭的操作。
+     * @param configuredMode 配置的自动模式
+     * @param shouldBeModeOn 当前是否应处于上课自动模式
      */
     suspend fun reconcileState(
         context: Context,
@@ -144,7 +133,7 @@ object AutoModeController : KoinComponent {
                 }
             }
             AutoControlMode.SILENT -> {
-                // 切换到静音模式时，彻底清理并移除不再使用的勿扰规则
+                // 切换到静音模式时移除勿扰规则
                 disableDndLocked(context, removeRule = true, onlyIfOwned = true)
                 if (shouldBeModeOn) {
                     if (getActiveMode(context) != AutoControlMode.SILENT.value) {
@@ -162,7 +151,7 @@ object AutoModeController : KoinComponent {
         exitSilentLocked(context, onlyIfOwned = true, preferForegroundService = preferForegroundService)
     }
 
-    private fun enableDndLocked(context: Context) {
+    private suspend fun enableDndLocked(context: Context) {
         val nm = context.getSystemService<NotificationManager>() ?: return
         if (!nm.isNotificationPolicyAccessGranted) {
             Log.w(TAG, "未授予勿扰模式权限，跳过开启勿扰")
@@ -176,13 +165,14 @@ object AutoModeController : KoinComponent {
             } else {
                 nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
             }
+            setAutoDndActive(true)
             Log.i(TAG, "已开启上课勿扰模式")
         } catch (e: Exception) {
             Log.e(TAG, "开启上课勿扰模式失败", e)
         }
     }
 
-    private fun disableDndLocked(
+    private suspend fun disableDndLocked(
         context: Context,
         removeRule: Boolean,
         onlyIfOwned: Boolean
@@ -193,13 +183,17 @@ object AutoModeController : KoinComponent {
         }
 
         try {
+            val wasOwned = isDndActive(context, nm)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                 disableDndViaAutomaticRule(context, nm, removeRule)
                 cleanupLegacyImplicitRuleLocked(context)
             } else {
-                if (!onlyIfOwned || isDndActive(context, nm)) {
+                if (!onlyIfOwned || wasOwned) {
                     nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
                 }
+            }
+            if (wasOwned) {
+                setAutoDndActive(false)
             }
             Log.i(TAG, "已关闭上课勿扰模式 (removeRule=$removeRule)")
         } catch (e: Exception) {
@@ -242,7 +236,7 @@ object AutoModeController : KoinComponent {
         val inactiveSummary = context.getString(R.string.auto_mode_zen_rule_inactive_summary)
         for (ruleId in matchingIds) {
             val ruleCondId = rules[ruleId]?.conditionId ?: conditionId
-            // 先显式置为 STATE_FALSE，确保清除系统内的 conditionOverride 并把 XML 写回 state="0"
+            // 先将规则置为非激活状态
             runCatching {
                 nm.setAutomaticZenRuleState(
                     ruleId,
@@ -261,9 +255,7 @@ object AutoModeController : KoinComponent {
     }
 
     /**
-     * 清理旧版通过 `setInterruptionFilter` 留下的 `implicit_<packageName>` 规则。
-     * 该规则在 Android 15+ 上被用户手动关闭勿扰时仅记录内存态 `OVERRIDE_DEACTIVATE`，
-     * XML 中仍残留 `state="1"`，导致每次重启都会自动拉起勿扰。
+     * 清理旧版遗留的 implicit_<packageName> 勿扰规则。
      */
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     private fun cleanupLegacyImplicitRuleLocked(context: Context) {
@@ -446,7 +438,7 @@ object AutoModeController : KoinComponent {
         }
 
         val currentRinger = audioManager.ringerMode
-        // 仅在设备当前仍为静音且上课前非静音时还原，尊重用户课中手动切换，也不强行取消原本的静音
+        // 仅在设备当前仍为静音且与静音前模式不同时恢复
         val appliedOrNotNeeded = if (currentRinger == AudioManager.RINGER_MODE_SILENT && restoreMode != AudioManager.RINGER_MODE_SILENT) {
             applyRingerMode(
                 context = context,
@@ -465,9 +457,8 @@ object AutoModeController : KoinComponent {
     }
 
     /**
-     * 执行铃声模式切换：
-     * - Android 17+（API 37）在后台闹钟场景优先通过瞬时前台服务 [AutoModeControlService] 切换；
-     * - 非闹钟场景（如前台设置页）先尝试直接切换，若被系统静默忽略则再尝试前台服务兜底。
+     * 执行铃声模式切换。
+     * 后台场景优先通过瞬时前台服务执行；否则先尝试直接切换，失败后再通过前台服务重试。
      */
     private fun applyRingerMode(
         context: Context,
@@ -502,7 +493,7 @@ object AutoModeController : KoinComponent {
             return true
         }
 
-        // 若直接调用被系统静默拦截（例如 Android 17 后台音频加固），尝试通过瞬时前台服务兜底
+        // 直接切换失败时，通过瞬时前台服务重试
         if (!fgsAttempted && (isAndroid17Plus || preferForegroundService)) {
             return startRingerModeForegroundService(context, targetMode)
         }
@@ -527,16 +518,17 @@ object AutoModeController : KoinComponent {
     private fun getImplicitZenRuleId(context: Context): String =
         "implicit_${context.packageName}"
 
-    private fun isDndActive(context: Context, nm: NotificationManager): Boolean {
+    private suspend fun isDndActive(context: Context, nm: NotificationManager): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             isDndRuleActive(context, nm)
         } else {
-            nm.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_PRIORITY
+            getAutoDndActive()
         }
     }
 
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     private fun isDndRuleActive(context: Context, nm: NotificationManager): Boolean {
+        if (!nm.isNotificationPolicyAccessGranted) return false
         val implicitId = getImplicitZenRuleId(context)
         val conditionId = getZenConditionId(context)
         val ruleId = runCatching { nm.automaticZenRules }
@@ -547,10 +539,7 @@ object AutoModeController : KoinComponent {
         val conditionActive = runCatching {
             nm.getAutomaticZenRuleState(ruleId) == Condition.STATE_TRUE
         }.getOrDefault(false)
-        val filterActive = runCatching {
-            nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
-        }.getOrDefault(false)
-        return conditionActive && filterActive
+        return conditionActive
     }
 
     internal suspend fun getActiveMode(context: Context): String? {
@@ -561,9 +550,20 @@ object AutoModeController : KoinComponent {
     }
 
     private suspend fun getSavedRingerMode(): Int? =
-        androidAppSettingsRepository.getSettings().first().ringerModeBeforeSilent
+        androidAppSettingsRepository.getSettings().first().autoModeState.ringerModeBeforeSilent
 
     private suspend fun saveRingerModeBeforeSilent(ringerMode: Int?) {
-        androidAppSettingsRepository.updateSettings { it.copy(ringerModeBeforeSilent = ringerMode) }
+        androidAppSettingsRepository.updateSettings {
+            it.copy(autoModeState = it.autoModeState.copy(ringerModeBeforeSilent = ringerMode))
+        }
+    }
+
+    private suspend fun getAutoDndActive(): Boolean =
+        androidAppSettingsRepository.getSettings().first().autoModeState.autoDndActive
+
+    private suspend fun setAutoDndActive(active: Boolean) {
+        androidAppSettingsRepository.updateSettings {
+            it.copy(autoModeState = it.autoModeState.copy(autoDndActive = active))
+        }
     }
 }

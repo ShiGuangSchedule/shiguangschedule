@@ -12,13 +12,14 @@ import com.xingheyuzhuan.shiguangschedule.MainActivity
 import com.xingheyuzhuan.shiguangschedule.data.repository.AppSettingsRepository
 import com.xingheyuzhuan.shiguangschedule.data.repository.ScheduleQueryRepository
 import kotlinx.coroutines.flow.first
+import kotlinx.datetime.toJavaLocalDateTime
 import org.koin.android.annotation.KoinWorker
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 
 /**
- * 课程提醒同步服务
+ * 同步课程提醒并设置提醒闹钟的 Worker。
  */
 @KoinWorker
 class CourseNotificationWorker(
@@ -35,7 +36,6 @@ class CourseNotificationWorker(
 
         private const val ALARM_SLOT_START_ID = 50010
         private const val ALARM_SLOT_COUNT = 101
-        private const val REMINDER_SESSION_COUNT = 10
 
         const val KEY_MIN_REFERENCE_TIME_MILLIS = "min_reference_time_millis"
     }
@@ -61,14 +61,10 @@ class CourseNotificationWorker(
             }
 
             val zoneId = ZoneId.systemDefault()
-            val upcomingCourses = scheduleQueryRepository.getNextNotificationCourses(REMINDER_SESSION_COUNT)
+            val upcomingCourses = scheduleQueryRepository.getCurrentAndNextCourses()
 
             upcomingCourses.take(ALARM_SLOT_COUNT).forEachIndexed { index, course ->
-                val startDT = runCatching {
-                    LocalDateTime.parse(course.start.toString())
-                }.onFailure { e ->
-                    Log.w(TAG, "忽略时间格式异常的提醒课程 ${course.name}: ${course.start}", e)
-                }.getOrNull() ?: return@forEachIndexed
+                val startDT = course.start.toJavaLocalDateTime()
 
                 val remindTime = startDT.minusMinutes(remindBeforeMinutes.toLong())
                 if (remindTime.isAfter(referenceTime)) {

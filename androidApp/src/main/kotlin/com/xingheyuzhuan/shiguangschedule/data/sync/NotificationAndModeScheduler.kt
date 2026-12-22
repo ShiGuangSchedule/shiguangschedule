@@ -21,10 +21,12 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import org.koin.core.annotation.Single
+import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -53,6 +55,7 @@ class NotificationAndModeScheduler(
                 }
                 .distinctUntilChanged(),
         ) { _, _ -> }
+            .drop(1)
             .debounce(300L.milliseconds)
             .onEach {
                 enqueueCourseNotificationWorker(appContext)
@@ -66,8 +69,8 @@ class NotificationAndModeScheduler(
      *
      * @param minReferenceTimeMillis 参考时间下界（毫秒时间戳），0 表示使用当前时间
      */
-    fun reschedule(minReferenceTimeMillis: Long = 0L) {
-        enqueueCourseNotificationWorker(appContext, minReferenceTimeMillis)
+    fun reschedule(minReferenceTimeMillis: Long = 0L, initialDelaySeconds: Long = 0L) {
+        enqueueCourseNotificationWorker(appContext, minReferenceTimeMillis, initialDelaySeconds)
     }
 }
 
@@ -75,6 +78,7 @@ class NotificationAndModeScheduler(
 internal fun enqueueCourseNotificationWorker(
     context: Context,
     minReferenceTimeMillis: Long = 0L,
+    initialDelaySeconds: Long = 0L,
 ) {
     val builder = OneTimeWorkRequestBuilder<CourseNotificationWorker>()
     if (minReferenceTimeMillis > 0L) {
@@ -83,6 +87,9 @@ internal fun enqueueCourseNotificationWorker(
                 .putLong(CourseNotificationWorker.KEY_MIN_REFERENCE_TIME_MILLIS, minReferenceTimeMillis)
                 .build()
         )
+    }
+    if (initialDelaySeconds > 0L) {
+        builder.setInitialDelay(initialDelaySeconds, TimeUnit.SECONDS)
     }
     WorkManager.getInstance(context).enqueueUniqueWork(
         "CourseNotificationWorker_Sync_Update",

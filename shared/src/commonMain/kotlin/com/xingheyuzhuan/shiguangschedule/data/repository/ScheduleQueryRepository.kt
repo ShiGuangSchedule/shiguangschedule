@@ -94,17 +94,16 @@ class ScheduleQueryRepository(
     }
 
     /**
-     * 查询当前激活课表未来最近的若干节课程。
+     * 查询当前激活课表在参考日期当天，以及其后第一个有课日期的课程。
      *
-     * 以当前时间为基准逐日向后查找；默认跳过节假日。
-     * 同一开始时间的多门课程视为同一节并一并返回，学期结束后返回已找到的课程。
+     * 当天课程不做时间过滤，结果按开始时间排序，节假日自动跳过。
      *
-     * @param count 要获取的课程节数（按开始时间分组计数），非正数返回空列表
-     * @return 按开始时间排序的课程列表
+     * @param date 参考日期，默认取当前日期
+     * @return 当天与下一个有课日期的课程列表
      */
-    suspend fun getNextNotificationCourses(count: Int): List<NotificationCourseModel> {
-        if (count <= 0) return emptyList()
-
+    suspend fun getCurrentAndNextCourses(
+        date: LocalDate = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date,
+    ): List<NotificationCourseModel> {
         val tableId = appSettingsRepository.getAppSettingsOnce().currentCourseTableId
         if (tableId.isBlank()) return emptyList()
 
@@ -117,62 +116,24 @@ class ScheduleQueryRepository(
         val alignedStart = semesterStart.minus(alignOffset, DateTimeUnit.DAY)
         val semesterEnd = alignedStart.plus(config.semesterTotalWeeks * 7 - 1, DateTimeUnit.DAY)
 
-        val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
-        val searchStart = if (now.date < alignedStart) alignedStart else now.date
-        if (searchStart > semesterEnd) return emptyList()
+        val today = date
+        if (today > semesterEnd) return emptyList()
 
-        return collectNextCourses(
-            tableId = tableId,
-            reference = now,
-            date = searchStart,
-            endDate = semesterEnd,
-            count = count,
-            result = mutableListOf(),
-        )
-    }
-
-    /**
-     * 从 [date] 开始逐日收集 [reference] 之后最近的若干节课程。
-     *
-     * @param tableId 课表 ID
-     * @param reference 参考时间，只返回开始时间晚于该时间的课程
-     * @param date 起始查找日期
-     * @param endDate 查找结束日期（包含）
-     * @param count 还需收集的课程节数（按开始时间分组计数）
-     * @param result 已收集的课程
-     * @return 收集到的课程列表
-     */
-    private suspend fun collectNextCourses(
-        tableId: String,
-        reference: LocalDateTime,
-        date: LocalDate,
-        endDate: LocalDate,
-        count: Int,
-        result: MutableList<NotificationCourseModel>,
-    ): List<NotificationCourseModel> {
-        if (date > endDate || count <= 0) return result
-
-        var remaining = count
-        val coursesAtDate = getCourses(listOf(tableId), listOf(date), skipHolidays = true)
-            .first()
-            .filter { it.start > reference }
-            .groupBy { it.start }
-            .entries
-            .sortedBy { it.key }
-        for ((_, coursesAtStart) in coursesAtDate) {
-            if (remaining <= 0) break
-            result.addAll(coursesAtStart)
-            remaining--
+        val todayCourses = if (today >= alignedStart) {
+            getCourses(listOf(tableId), listOf(today), skipHolidays = true).first()
+        } else {
+            emptyList()
         }
-        if (remaining <= 0) return result
-        return collectNextCourses(
-            tableId = tableId,
-            reference = reference,
-            date = date.plus(1, DateTimeUnit.DAY),
-            endDate = endDate,
-            count = remaining,
-            result = result,
-        )
+
+        var date = if (today < alignedStart) alignedStart else today.plus(1, DateTimeUnit.DAY)
+        while (date <= semesterEnd) {
+            val courses = getCourses(listOf(tableId), listOf(date), skipHolidays = true).first()
+            if (courses.isNotEmpty()) {
+                return (todayCourses + courses).sortedBy { it.start }
+            }
+            date = date.plus(1, DateTimeUnit.DAY)
+        }
+        return todayCourses
     }
 
     /**
