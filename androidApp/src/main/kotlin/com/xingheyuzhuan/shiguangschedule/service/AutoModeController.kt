@@ -179,6 +179,7 @@ object AutoModeController : KoinComponent {
     ) {
         val nm = context.getSystemService<NotificationManager>() ?: return
         if (!nm.isNotificationPolicyAccessGranted) {
+            clearAutoDndActiveIfNeeded()
             return
         }
 
@@ -192,9 +193,7 @@ object AutoModeController : KoinComponent {
                     nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
                 }
             }
-            if (wasOwned) {
-                setAutoDndActive(false)
-            }
+            clearAutoDndActiveIfNeeded()
             Log.i(TAG, "已关闭上课勿扰模式 (removeRule=$removeRule)")
         } catch (e: Exception) {
             Log.e(TAG, "关闭上课勿扰模式失败", e)
@@ -564,6 +563,12 @@ object AutoModeController : KoinComponent {
     private suspend fun setAutoDndActive(active: Boolean) {
         androidAppSettingsRepository.updateSettings {
             it.copy(autoModeState = it.autoModeState.copy(autoDndActive = active))
+        }
+    }
+
+    private suspend fun clearAutoDndActiveIfNeeded() {
+        if (getAutoDndActive()) {
+            setAutoDndActive(false)
         }
     }
 }

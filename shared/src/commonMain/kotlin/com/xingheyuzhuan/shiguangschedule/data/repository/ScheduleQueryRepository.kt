@@ -59,41 +59,6 @@ class ScheduleQueryRepository(
         }
 
     /**
-     * 查询指定课表在指定日期的课程，返回按开始时间排序的课程数据流。
-     *
-     * @param courseTableIds 课表 ID 列表
-     * @param dates 日期列表
-     * @param skipHolidays 为 true 时跳过节假日
-     * @return 课程数据流，数据变化时自动更新
-     */
-    fun getCourses(
-        courseTableIds: List<String>,
-        dates: List<LocalDate>,
-        skipHolidays: Boolean,
-    ): Flow<List<NotificationCourseModel>> {
-        if (courseTableIds.isEmpty() || dates.isEmpty()) return flowOf(emptyList())
-
-        val holidayDatesFlow: Flow<Set<LocalDate>> = if (skipHolidays) {
-            appSettingsRepository.getAppSettings().map { settings ->
-                settings.holidays
-                    .filter { it.isHoliday }
-                    .flatMap { it.dates }
-                    .toSet()
-            }
-        } else {
-            flowOf(emptySet())
-        }
-
-        val coursesFlows = courseTableIds.flatMap { tableId ->
-            dates.map { date -> observeCoursesOnDate(tableId, date, holidayDatesFlow) }
-        }
-
-        return combine(coursesFlows) { results ->
-            results.flatMap { it }.sortedBy { it.start }
-        }
-    }
-
-    /**
      * 查询当前激活课表在参考日期当天，以及其后第一个有课日期的课程。
      *
      * 当天课程不做时间过滤，结果按开始时间排序，节假日自动跳过。
@@ -104,7 +69,8 @@ class ScheduleQueryRepository(
     suspend fun getCurrentAndNextCourses(
         date: LocalDate = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date,
     ): List<NotificationCourseModel> {
-        val tableId = appSettingsRepository.getAppSettingsOnce().currentCourseTableId
+        val settings = appSettingsRepository.getAppSettingsOnce()
+        val tableId = settings.currentCourseTableId
         if (tableId.isBlank()) return emptyList()
 
         val config = appSettingsRepository.getCourseTableConfigFlow(tableId).first() ?: return emptyList()
@@ -116,62 +82,37 @@ class ScheduleQueryRepository(
         val alignedStart = semesterStart.minus(alignOffset, DateTimeUnit.DAY)
         val semesterEnd = alignedStart.plus(config.semesterTotalWeeks * 7 - 1, DateTimeUnit.DAY)
 
-        val today = date
-        if (today > semesterEnd) return emptyList()
+        if (date > semesterEnd) return emptyList()
 
-        val todayCourses = if (today >= alignedStart) {
-            getCourses(listOf(tableId), listOf(today), skipHolidays = true).first()
-        } else {
-            emptyList()
-        }
+        val holidayDates = settings.holidays
+            .filter { it.isHoliday }
+            .flatMap { it.dates }
+            .toSet()
+        val coursesWithWeeks = courseTableRepository.getCoursesWithWeeksByTableId(tableId).first()
 
-        var date = if (today < alignedStart) alignedStart else today.plus(1, DateTimeUnit.DAY)
-        while (date <= semesterEnd) {
-            val courses = getCourses(listOf(tableId), listOf(date), skipHolidays = true).first()
-            if (courses.isNotEmpty()) {
-                return (todayCourses + courses).sortedBy { it.start }
+        suspend fun coursesFor(targetDate: LocalDate): List<NotificationCourseModel> {
+            if (targetDate !in alignedStart..semesterEnd || targetDate in holidayDates) {
+                return emptyList()
             }
-            date = date.plus(1, DateTimeUnit.DAY)
-        }
-        return todayCourses
-    }
-
-    /**
-     * 监听指定课表在指定日期的课程，并将课程解析为包含起止时间的数据。
-     *
-     * @param tableId 课表 ID
-     * @param date 日期
-     * @param holidayDatesFlow 节假日日期集合
-     * @return 该日期课程的数据流
-     */
-    private fun observeCoursesOnDate(
-        tableId: String,
-        date: LocalDate,
-        holidayDatesFlow: Flow<Set<LocalDate>>,
-    ): Flow<List<NotificationCourseModel>> {
-        val configFlow = appSettingsRepository.getCourseTableConfigFlow(tableId)
-        val coursesFlow = courseTableRepository.getCoursesWithWeeksByTableId(tableId)
-        val slotsFlow = timeScheduleRepository.observeEffectiveTimeSlots(tableId, date)
-
-        return combine(configFlow, coursesFlow, slotsFlow, holidayDatesFlow) { config, courses, slots, holidayDates ->
-            if (config == null) return@combine emptyList()
             val weekNumber = appSettingsRepository.getWeekIndexAtDate(
-                targetDate = date,
+                targetDate = targetDate,
                 startDateStr = config.semesterStartDate,
                 firstDayOfWeekInt = config.firstDayOfWeek,
-            ) ?: return@combine emptyList()
-            if (weekNumber !in 1..config.semesterTotalWeeks || date in holidayDates) {
-                return@combine emptyList()
+            ) ?: return emptyList()
+            if (weekNumber !in 1..config.semesterTotalWeeks) return emptyList()
+
+            val dayOfWeek = targetDate.dayOfWeek.isoDayNumber
+            val dayCourses = coursesWithWeeks.filter { courseWithWeeks ->
+                courseWithWeeks.course.day == dayOfWeek &&
+                        courseWithWeeks.weeks.any { it.weekNumber == weekNumber }
             }
+            if (dayCourses.isEmpty()) return emptyList()
 
-            val slotMap = slots.associateBy { it.number }
-            val dayOfWeek = date.dayOfWeek.isoDayNumber
-
-            courses.mapNotNull { courseWithWeeks ->
+            val slotMap = timeScheduleRepository
+                .getEffectiveTimeSlotsOnce(tableId, targetDate)
+                .associateBy { it.number }
+            return dayCourses.mapNotNull { courseWithWeeks ->
                 val course = courseWithWeeks.course
-                if (course.day != dayOfWeek) return@mapNotNull null
-                if (courseWithWeeks.weeks.none { it.weekNumber == weekNumber }) return@mapNotNull null
-
                 val startText: String
                 val endText: String
                 if (course.isCustomTime) {
@@ -183,7 +124,6 @@ class ScheduleQueryRepository(
                     startText = startSlot.startTime
                     endText = endSlot.endTime
                 }
-
                 val startTime = runCatching { LocalTime.parse(startText) }.getOrNull()
                     ?: return@mapNotNull null
                 val endTime = runCatching { LocalTime.parse(endText) }.getOrNull()
@@ -193,10 +133,22 @@ class ScheduleQueryRepository(
                     name = course.name,
                     teacher = course.teacher,
                     position = course.position,
-                    start = LocalDateTime(date, startTime),
-                    end = LocalDateTime(date, endTime),
+                    start = LocalDateTime(targetDate, startTime),
+                    end = LocalDateTime(targetDate, endTime),
                 )
             }
         }
+
+        val todayCourses = coursesFor(date)
+        var nextDate = if (date < alignedStart) alignedStart else date.plus(1, DateTimeUnit.DAY)
+        while (nextDate <= semesterEnd) {
+            val nextCourses = coursesFor(nextDate)
+            if (nextCourses.isNotEmpty()) {
+                return (todayCourses + nextCourses).sortedBy { it.start }
+            }
+            nextDate = nextDate.plus(1, DateTimeUnit.DAY)
+        }
+        return todayCourses
     }
+
 }

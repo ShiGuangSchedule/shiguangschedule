@@ -13,6 +13,7 @@ import com.xingheyuzhuan.shiguangschedule.data.repository.AppSettingsRepository
 import com.xingheyuzhuan.shiguangschedule.data.repository.ScheduleQueryRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.toJavaLocalDateTime
+import kotlinx.datetime.toKotlinLocalDateTime
 import org.koin.android.annotation.KoinWorker
 import java.time.Instant
 import java.time.LocalDateTime
@@ -61,7 +62,9 @@ class CourseNotificationWorker(
             }
 
             val zoneId = ZoneId.systemDefault()
-            val upcomingCourses = scheduleQueryRepository.getCurrentAndNextCourses()
+            val upcomingCourses = scheduleQueryRepository.getCurrentAndNextCourses(
+                date = referenceTime.toKotlinLocalDateTime().date,
+            )
 
             upcomingCourses.take(ALARM_SLOT_COUNT).forEachIndexed { index, course ->
                 val startDT = course.start.toJavaLocalDateTime()
