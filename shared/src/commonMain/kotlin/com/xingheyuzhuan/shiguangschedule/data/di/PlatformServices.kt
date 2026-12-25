@@ -8,6 +8,7 @@ import okio.Path
 enum class TargetPlatform {
     ANDROID,
     IOS,
+    OHOS,
     MACOS,
     WINDOWS,
     LINUX;
@@ -17,7 +18,7 @@ enum class TargetPlatform {
         val desktop: Set<TargetPlatform> = setOf(MACOS, WINDOWS, LINUX)
 
         /** 移动平台集合 */
-        val mobile: Set<TargetPlatform> = setOf(ANDROID, IOS)
+        val mobile: Set<TargetPlatform> = setOf(ANDROID, IOS, OHOS)
     }
 }
 

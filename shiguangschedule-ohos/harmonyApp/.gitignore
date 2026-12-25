@@ -1,0 +1,22 @@
+node_modules/
+oh_modules/
+/local.properties
+/.idea
+/.sign/
+**/build
+/.hvigor
+.cxx
+/.clangd
+/.clang-format
+/.clang-tidy
+**/.test
+/.appanalyzer
+
+# K/N 与 Compose 资源构建产物（由 Gradle publish*BinariesToHarmonyApp 拷贝）
+/entry/libs/arm64-v8a/
+/entry/libs/x86_64/
+/entry/src/main/cpp/include/
+/entry/src/main/resources/rawfile/composeResources/
+/.config.json.akinterop-outputs.json
+**/ffi_export.d.ts
+**/ffi_export.d.ets

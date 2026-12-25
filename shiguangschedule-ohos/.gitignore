@@ -1,0 +1,12 @@
+.gradle/
+build/
+local.properties
+.idea/
+.kotlin/
+
+# 构建时自动 clone 的第三方独立仓库
+thirdparty/
+# AKInterop / KSP 自动生成的文件与缓存
+.akinterop-*
+*.akinterop-outputs.json
+src/ohosMain/kotlin/ohos_ffi/

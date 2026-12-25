@@ -1,0 +1,91 @@
+{
+  "apiType": "stageMode",
+  "buildOption": {
+    "resOptions": {
+      "copyCodeResource": {
+        "enable": false
+      }
+    },
+    "externalNativeOptions": {
+      "path": "./src/main/cpp/CMakeLists.txt",
+      "cppFlags": "",
+      "abiFilters": [
+        "arm64-v8a",
+        "x86_64"
+      ]
+    },
+  },
+  "buildOptionSet": [
+    {
+      "name": "release",
+      "arkOptions": {
+        "obfuscation": {
+          "ruleOptions": {
+            "enable": false,
+            "files": [
+              "./obfuscation-rules.txt"
+            ]
+          }
+        }
+      },
+      "nativeLib": {
+        "debugSymbol": {
+          "strip": true,
+          "exclude": []
+        }
+      }
+    },
+  ],
+  "targets": [
+    {
+      "name": "default"
+    },
+    {
+      "name": "ohosTest"
+    },
+    {
+      "name": "arm64",
+      "output": {
+        "artifactName": "entry-arm64"
+      },
+      "config": {
+        "buildOption": {
+          "externalNativeOptions": {
+            "abiFilters": [
+              "arm64-v8a"
+            ]
+          },
+          "nativeLib": {
+            "filter": {
+              "excludes": [
+                "x86_64/**"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "x86",
+      "output": {
+        "artifactName": "entry-x86"
+      },
+      "config": {
+        "buildOption": {
+          "externalNativeOptions": {
+            "abiFilters": [
+              "x86_64"
+            ]
+          },
+          "nativeLib": {
+            "filter": {
+              "excludes": [
+                "arm64-v8a/**"
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}

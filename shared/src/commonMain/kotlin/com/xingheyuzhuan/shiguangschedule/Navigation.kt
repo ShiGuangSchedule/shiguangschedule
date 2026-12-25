@@ -15,6 +15,7 @@ sealed interface Destination : NavKey {
     // --- 平台专属页面标记接口 ---
     sealed interface AndroidDestination : Destination
     sealed interface IosDestination : Destination
+    sealed interface OhosDestination : Destination
     sealed interface DesktopDestination : Destination
 
     // --- 一级导航页面（底栏对应页面） ---

@@ -1,0 +1,20 @@
+{
+  "kmp.dir": "..",
+  "ohos.dir": ".",
+  "proxy": {
+    "shiguangschedule": {
+      "suffix": "Proxy",
+      "defaultPackage": "ohos_ffi",
+      "ohos": {
+        "common": {
+          "kotlinOut": "./src/ohosMain/kotlin"
+        },
+        "packages": {
+          "entry/src/main/ets/proxy": {
+            "arktsSrcDir": ["./entry/src/main/ets/proxy"]
+          }
+        }
+      }
+    }
+  }
+}
