@@ -5,7 +5,7 @@ android-compileSdk = "37"
 android-minSdk = "26"
 android-targetSdk = "37"
 kotlin = "2.4.21"
-ksp = "2.3.10"
+ksp = "2.3.16"
 
 # KMP & Compose Multiplatform 专属
 composeMultiplatform = "1.12.2"
@@ -26,9 +26,9 @@ kmp-zip = "2.1.0"
 xmlutil = "1.0.2.1"
 
 # Android 平台专属依赖
-coreKtx = "1.19.1"
+coreKtx = "1.20.0"
 appcompat = "1.8.0"
-activityCompose = "1.13.0"
+activityCompose = "1.13.1"
 work-runtime = "2.12.0"
 coreRemoteViews = "1.1.0"
 webkit = "1.18.0"
@@ -42,10 +42,10 @@ kotlinxDateTime = "0.8.0"
 
 # 依赖注入 (DI) & 工具库
 koin = "4.2.2"
-koin-plugin = "1.2.3"
+koin-plugin = "1.2.4"
 coil = "3.6.3"
 aboutLibraries = "15.3.0"
-kgit = "1.0.3"
+kgit = "1.0.4"
 
 # desktop平台专属
 nucleus = "2.5.18"

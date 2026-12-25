@@ -316,6 +316,8 @@
     <string name="item_github_repo">本專案GitHub倉庫</string>
     <string name="item_open_source_licenses">檢視開放原始碼授權</string>
     <string name="title_open_source_licenses">開放原始碼授權</string>
+    <string name="text_open_source_licenses_load_failed">無法載入開放原始碼授權: %1$s</string>
+    <string name="text_open_source_licenses_unsupported">目前平台暫不支援顯示開放原始碼授權</string>
     <string name="item_update_repo">更新教務適配倉庫</string>
     <string name="item_contributors">貢獻者清單</string>
     <string name="label_version_prefix">版本: %1$s</string>

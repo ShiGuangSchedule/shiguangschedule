@@ -407,6 +407,8 @@
     <string name="item_github_repo">本项目GitHub仓库</string>
     <string name="item_open_source_licenses">查看开源许可证</string>
     <string name="title_open_source_licenses">开源许可证</string>
+    <string name="text_open_source_licenses_load_failed">无法加载开源许可证: %1$s</string>
+    <string name="text_open_source_licenses_unsupported">当前平台暂不支持显示开源许可证</string>
     <string name="item_update_repo">更新教务适配仓库</string>
     <string name="item_contributors">贡献者列表</string>
     <string name="label_version_prefix">版本: %1$s</string>

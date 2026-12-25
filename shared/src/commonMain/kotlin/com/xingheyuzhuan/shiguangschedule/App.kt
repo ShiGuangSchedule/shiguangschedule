@@ -27,6 +27,7 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.serialization.NavBackStackSerializer
 import androidx.navigation3.ui.NavDisplay
 import com.xingheyuzhuan.shiguangschedule.data.model.StartScreen
 import com.xingheyuzhuan.shiguangschedule.tool.ExternalFileManager
@@ -97,7 +98,7 @@ fun AppNavigation(startDestination: Destination) {
 
     // 每个一级页面一个独立且可持久化的 typed 栈
     val backStacks = topLevelRoutes.associateWith { start ->
-        rememberSerializable(serializer = serializer()) {
+        rememberSerializable(serializer = NavBackStackSerializer(serializer<Destination>())) {
             NavBackStack<Destination>(start)
         }
     }
