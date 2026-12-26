@@ -1,11 +1,15 @@
 package com.xingheyuzhuan.shiguangschedule.ui.settings.additional
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -13,12 +17,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,10 +35,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mikepenz.markdown.m3.Markdown
 import com.xingheyuzhuan.shiguangschedule.data.model.StartScreen
-import com.xingheyuzhuan.shiguangschedule.tool.UpdatePlatform
-import com.xingheyuzhuan.shiguangschedule.tool.UpdateStatus
+import com.xingheyuzhuan.shiguangschedule.tool.update.UpdatePlatform
+import com.xingheyuzhuan.shiguangschedule.tool.update.UpdateStatus
+import com.xingheyuzhuan.shiguangschedule.tool.update.supportedUpdatePlatforms
 import org.jetbrains.compose.resources.stringResource
 import shiguangschedule.shared.generated.resources.Res
 import shiguangschedule.shared.generated.resources.action_cancel
@@ -107,7 +119,7 @@ fun ChannelSelectionDialog(
         title = { Text(stringResource(Res.string.dialog_select_update_channel)) },
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
-                UpdatePlatform.entries.forEach { platform ->
+                supportedUpdatePlatforms().forEach { platform ->
                     ListItem(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -140,14 +152,15 @@ fun ChannelSelectionDialog(
 /**
  * 更新检查结果弹窗
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UpdateResultDialog(
     showDialog: Boolean,
     updateStatus: UpdateStatus,
     onDismiss: () -> Unit,
-    onDownloadClick: (String) -> Unit
+    onOpenClick: (String) -> Unit
 ) {
-    if (!showDialog || updateStatus is UpdateStatus.Idle || updateStatus is UpdateStatus.NotSupported) return
+    if (!showDialog || updateStatus is UpdateStatus.Idle) return
 
     if (updateStatus is UpdateStatus.Checking) {
         AlertDialog(
@@ -165,26 +178,67 @@ fun UpdateResultDialog(
         return
     }
 
-    val (title, text, confirmBtn) = when (updateStatus) {
-        is UpdateStatus.Found -> Triple(
-            stringResource(Res.string.dialog_new_version_found, updateStatus.versionName),
-            updateStatus.changelog,
-            @Composable {
-                Button(onClick = { onDownloadClick(updateStatus.targetUrl) }) {
-                    Text(stringResource(Res.string.btn_download_update))
+    if (updateStatus is UpdateStatus.Found) {
+        val sheetState = rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+        )
+
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            modifier = Modifier.fillMaxSize(),
+            sheetState = sheetState,
+            sheetMaxWidth = Dp.Unspecified,
+            shape = RectangleShape,
+            dragHandle = null
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(20.dp)
+            ) {
+                Text(
+                    text = stringResource(
+                        Res.string.dialog_new_version_found,
+                        updateStatus.versionName
+                    ),
+                    style = MaterialTheme.typography.headlineSmall
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Markdown(
+                        content = updateStatus.changelog,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text(stringResource(Res.string.action_cancel))
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(onClick = { onOpenClick(updateStatus.targetUrl) }) {
+                        Text(stringResource(Res.string.btn_download_update))
+                    }
                 }
             }
-        )
-        is UpdateStatus.Latest -> Triple(
-            stringResource(Res.string.dialog_current_version_latest),
-            stringResource(Res.string.label_version_prefix, updateStatus.currentVersion),
-            null
-        )
-        is UpdateStatus.Error -> Triple(
-            stringResource(Res.string.dialog_update_check_failed),
-            stringResource(Res.string.label_error_message, updateStatus.message),
-            null
-        )
+        }
+        return
+    }
+
+    val title = when (updateStatus) {
+        is UpdateStatus.Latest ->
+            stringResource(Res.string.dialog_current_version_latest)
+        is UpdateStatus.Error ->
+            stringResource(Res.string.dialog_update_check_failed)
     }
 
     AlertDialog(
@@ -197,16 +251,32 @@ fun UpdateResultDialog(
                     .heightIn(max = 350.dp)
                     .verticalScroll(rememberScrollState())
             ) {
-                Text(
-                    text = text,
-                    style = MaterialTheme.typography.bodyMedium
-                )
+                when (updateStatus) {
+                    is UpdateStatus.Latest -> {
+                        Text(
+                            text = stringResource(
+                                Res.string.label_version_prefix,
+                                updateStatus.currentVersion
+                            ),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                    is UpdateStatus.Error -> {
+                        Text(
+                            text = stringResource(
+                                Res.string.label_error_message,
+                                updateStatus.message
+                            ),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
             }
         },
-        confirmButton = { confirmBtn?.invoke() },
+        confirmButton = {},
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(if (updateStatus is UpdateStatus.Found) Res.string.action_cancel else Res.string.action_confirm))
+                Text(stringResource(Res.string.action_confirm))
             }
         }
     )

@@ -39,9 +39,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xingheyuzhuan.shiguangschedule.Destination
-import com.xingheyuzhuan.shiguangschedule.tool.UpdateChecker
-import com.xingheyuzhuan.shiguangschedule.tool.UpdatePlatform
-import com.xingheyuzhuan.shiguangschedule.tool.UpdateStatus
+import com.xingheyuzhuan.shiguangschedule.tool.update.UpdateChecker
+import com.xingheyuzhuan.shiguangschedule.tool.update.UpdatePlatform
+import com.xingheyuzhuan.shiguangschedule.tool.update.UpdateStatus
+import com.xingheyuzhuan.shiguangschedule.tool.update.supportedUpdatePlatforms
 import com.xingheyuzhuan.shiguangschedule.ui.components.settingsgroup.SettingsGroupCard
 import com.xingheyuzhuan.shiguangschedule.ui.components.settingsgroup.items.SettingsIcon
 import com.xingheyuzhuan.shiguangschedule.ui.components.settingsgroup.items.SettingsRow
@@ -100,7 +101,9 @@ fun MoreOptionsScreen(
 
     // 更新逻辑相关状态
     var updateStatus by remember { mutableStateOf<UpdateStatus>(UpdateStatus.Idle) }
-    var selectedPlatform by remember { mutableStateOf(UpdatePlatform.GITEE) }
+    var selectedPlatform by remember {
+        mutableStateOf(supportedUpdatePlatforms().firstOrNull() ?: UpdatePlatform.GITEE)
+    }
 
     // 弹窗可见性控制
     var showUpdateDialog by remember { mutableStateOf(false) }
@@ -114,7 +117,7 @@ fun MoreOptionsScreen(
         updateStatus = UpdateStatus.Checking
         showUpdateDialog = true
         coroutineScope.launch {
-            updateStatus = updateChecker.checkUpdate(platform, appVersionName)
+            updateStatus = updateChecker.checkUpdate(platform)
         }
     }
 
@@ -327,8 +330,8 @@ fun MoreOptionsScreen(
             showUpdateDialog = false
             if (updateStatus !is UpdateStatus.Found) updateStatus = UpdateStatus.Idle
         },
-        onDownloadClick = { targetUrl ->
-            updateChecker.launchUpdate(targetUrl)
+        onOpenClick = { targetUrl ->
+            uriHandler.openUri(targetUrl)
         }
     )
 

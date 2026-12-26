@@ -15,6 +15,7 @@ kotlin {
     applyDefaultHierarchyTemplate()
     compilerOptions {
         freeCompilerArgs.add("-Xexpect-actual-classes")
+        freeCompilerArgs.add("-Xskip-prerelease-check") // 为multiplatform-markdown-renderer库特殊添加
         optIn.addAll(
             "kotlinx.cinterop.ExperimentalForeignApi",
             "kotlin.experimental.ExperimentalNativeApi",
@@ -88,6 +89,7 @@ kotlin {
 
             // UI 补充库
             implementation(libs.coil.compose)
+            implementation(libs.markdown.renderer.m3)
             // implementation(libs.aboutlibraries.compose.m3)  // OHOS 未适配
 
             // Koin 依赖注入
