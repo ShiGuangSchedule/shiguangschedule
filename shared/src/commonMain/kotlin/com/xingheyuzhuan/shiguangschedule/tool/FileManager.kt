@@ -1,6 +1,7 @@
 package com.xingheyuzhuan.shiguangschedule.tool
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,10 +59,12 @@ fun rememberFileManager(callbacks: FileManagerCallbacks): FileManager {
     // 保存器只返回目标文件，字节数据需暂存
     var pendingExportBytes by remember { mutableStateOf<ByteArray?>(null) }
     var pendingExtensions by remember { mutableStateOf(emptyList<String>()) }
+    var pendingImport by remember { mutableStateOf(false) }
 
     // 图片选择：FileKit 图片类型 → Compose ImageBitmap
     val imagePicker = rememberFilePickerLauncher(
         type = FileKitType.Image,
+        onError = { failure -> failure.printStackTrace() },
         onResult = { file: PlatformFile? ->
             if (file == null) {
                 currentCallbacks.onImagePicked?.invoke(null)
@@ -79,14 +82,16 @@ fun rememberFileManager(callbacks: FileManagerCallbacks): FileManager {
         }
     )
 
-    // 文件导入：读取字节与文件名，按调用方后缀名校验
+    // 文件导入：按允许的后缀名过滤并读取字节与文件名
     val importPicker = rememberFilePickerLauncher(
-        type = FileKitType.File(),
+        type = FileKitType.File(pendingExtensions.toSet()),
+        onError = { failure -> failure.printStackTrace() },
         onResult = { file: PlatformFile? ->
             if (file == null) {
                 currentCallbacks.onFileImported?.invoke(null, null)
                 return@rememberFilePickerLauncher
             }
+            // 兜底校验后缀名
             val allowed = pendingExtensions
             if (allowed.isNotEmpty() && allowed.none { it.equals(file.extension, ignoreCase = true) }) {
                 currentCallbacks.onFileImported?.invoke(null, null)
@@ -107,6 +112,7 @@ fun rememberFileManager(callbacks: FileManagerCallbacks): FileManager {
     // 文件保存：将暂存字节写入用户选择的文件
     val exportSaver = rememberFileSaverLauncher(
         dialogSettings = FileKitDialogSettings.createDefault(),
+        onError = { failure -> failure.printStackTrace() },
         onResult = { file: PlatformFile? ->
             val bytes = pendingExportBytes
             pendingExportBytes = null
@@ -127,13 +133,21 @@ fun rememberFileManager(callbacks: FileManagerCallbacks): FileManager {
         }
     )
 
+    // 重组后按本次后缀名拉起选择器
+    LaunchedEffect(pendingImport) {
+        if (pendingImport) {
+            pendingImport = false
+            importPicker.launch()
+        }
+    }
+
     // 保持实例稳定，避免重组导致业务侧引用失效
     return remember(imagePicker, importPicker, exportSaver) {
         FileKitFileManager(
             pickImageAction = { imagePicker.launch() },
             importFileAction = { allowedExtensions ->
                 pendingExtensions = allowedExtensions
-                importPicker.launch()
+                pendingImport = true
             },
             exportFileAction = { defaultFileName, bytes ->
                 pendingExportBytes = bytes
