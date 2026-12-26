@@ -1,8 +1,8 @@
 import { ArkUIViewController, Compose } from '@cpf-kmp-cmp/compose';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import nativeApi from 'libentry.so';
-// 确保 proxy/AppInfo 进入 modules.abc，供 K/N 通过 NAPI 动态加载
-import '../proxy/AppInfo';
+// 挂载 K/N 动态加载的 proxy 模块
+import '../proxy/index';
 
 const DOMAIN = 0x0000;
 
