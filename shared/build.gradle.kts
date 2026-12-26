@@ -72,6 +72,7 @@ kotlin {
                 // UI 补充库 (Coil & 开源许可)
                 implementation(libs.coil.compose)
                 implementation(libs.aboutlibraries.compose.m3)
+                implementation(libs.markdown.renderer.m3)
 
                 // Koin 依赖注入
                 implementation(project.dependencies.platform(libs.koin.bom))

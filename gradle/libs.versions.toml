@@ -46,6 +46,7 @@ koin-plugin = "1.2.4"
 coil = "3.6.3"
 aboutLibraries = "15.3.0"
 kgit = "1.0.4"
+markdownRenderer = "0.46.0"
 
 # desktop平台专属
 nucleus = "2.5.18"
@@ -121,6 +122,7 @@ wire-runtime = { module = "com.squareup.wire:wire-runtime", version.ref = "wire"
 okio = { module = "com.squareup.okio:okio", version.ref = "okio" }
 kgit = { module = "io.github.xingheyuzhuan:kgit", version.ref = "kgit" }
 aboutlibraries-compose-m3 = { module = "com.mikepenz:aboutlibraries-compose-m3", version.ref = "aboutLibraries" }
+markdown-renderer-m3 = { module = "com.mikepenz:multiplatform-markdown-renderer-m3", version.ref = "markdownRenderer" }
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
 kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinxDateTime" }
 filekit-dialogs-compose = { module = "io.github.vinceglb:filekit-dialogs-compose", version.ref = "filekit" }
