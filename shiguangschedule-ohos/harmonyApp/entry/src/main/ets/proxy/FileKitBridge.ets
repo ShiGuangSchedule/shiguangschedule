@@ -1,20 +1,20 @@
 import { ExportFunction } from '@cpf-kmp-cmp/arkts-annotation';
 import { picker, fileIo as fs, fileUri, WriteOptions, WatchEvent } from '@kit.CoreFileKit';
 import { photoAccessHelper } from '@kit.MediaLibraryKit';
-import { AppStorageV2 } from '@kit.ArkUI';
 import { systemShare } from '@kit.ShareKit';
 import { common } from '@kit.AbilityKit';
-import { BridgeContext } from '../entryability/BridgeContext';
+import { AppContextHolder } from '../entryability/ContextHolder';
 
 const CLOSE_WRITE = 0x8;
 const watchers = new Map<string, fs.Watcher>();
 
+/** 获取应用级 UIAbilityContext。 */
 function getContext(): common.UIAbilityContext {
-  const bridge: BridgeContext | undefined = AppStorageV2.connect(BridgeContext, 'bridgeContext');
-  if (bridge === undefined || bridge === null) {
-    throw new Error('BridgeContext is not initialized');
+  const context: common.Context | undefined = AppContextHolder.get();
+  if (context === undefined) {
+    throw new Error('AppContextHolder is not initialized');
   }
-  return bridge.context as common.UIAbilityContext;
+  return context as common.UIAbilityContext;
 }
 
 function fileNameFromUri(uri: string): string {

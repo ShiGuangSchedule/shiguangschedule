@@ -1,16 +1,16 @@
 import { ExportFunction } from '@cpf-kmp-cmp/arkts-annotation';
 import { common } from '@kit.AbilityKit';
 import { fileIo as fs } from '@kit.CoreFileKit';
-import { AppStorageV2 } from '@kit.ArkUI';
 import { zlib } from '@kit.BasicServicesKit';
-import { BridgeContext } from '../entryability/BridgeContext';
+import { AppContextHolder } from '../entryability/ContextHolder';
 
+/** 获取应用级 UIAbilityContext。 */
 function getContext(): common.UIAbilityContext {
-  const bridge: BridgeContext | undefined = AppStorageV2.connect(BridgeContext, 'bridgeContext');
-  if (bridge === undefined || bridge === null) {
-    throw new Error('BridgeContext is not initialized');
+  const context: common.Context | undefined = AppContextHolder.get();
+  if (context === undefined) {
+    throw new Error('AppContextHolder is not initialized');
   }
-  return bridge.context as common.UIAbilityContext;
+  return context as common.UIAbilityContext;
 }
 
 /**
