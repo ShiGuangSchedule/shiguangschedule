@@ -8,7 +8,7 @@ import no.synth.kmpzip.zip.ZipOutputStream
  * iOS 端的 Zip 工具类实现，基于 kmp-zip 在内存中构建 ZIP 归档。
  */
 actual object ZipUtils {
-    actual fun createZip(entries: Map<String, ByteArray>): ByteArray {
+    actual suspend fun createZip(entries: Map<String, ByteArray>): ByteArray {
         val buffer = ByteArrayOutputStream()
         ZipOutputStream(buffer).use { zip ->
             entries.forEach { (filename, bytes) ->

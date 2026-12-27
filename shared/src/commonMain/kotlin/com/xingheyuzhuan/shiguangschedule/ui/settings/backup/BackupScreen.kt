@@ -148,8 +148,10 @@ fun BackupScreen(
                 }
             },
             onFileExported = { success ->
-                if (!success) {
-                    scope.launch { snackbarHostState.showSnackbar(streamOpenFailedMsg) }
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        if (success) opSuccessMsg else streamOpenFailedMsg
+                    )
                 }
             }
         )
