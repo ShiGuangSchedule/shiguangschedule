@@ -14,6 +14,13 @@
         "x86_64"
       ]
     },
+    "nativeLib": {
+      "filter": {
+        "excludes": [
+          "armeabi-v7a/**"
+        ]
+      }
+    }
   },
   "buildOptionSet": [
     {
@@ -58,7 +65,8 @@
           "nativeLib": {
             "filter": {
               "excludes": [
-                "x86_64/**"
+                "x86_64/**",
+                "armeabi-v7a/**"
               ]
             }
           }
@@ -80,7 +88,8 @@
           "nativeLib": {
             "filter": {
               "excludes": [
-                "arm64-v8a/**"
+                "arm64-v8a/**",
+                "armeabi-v7a/**"
               ]
             }
           }
