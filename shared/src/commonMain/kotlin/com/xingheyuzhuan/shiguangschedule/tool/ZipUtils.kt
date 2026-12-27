@@ -10,5 +10,5 @@ expect object ZipUtils {
      * @param entries 文件路径/名称 -> 对应的文件字节数组（例: "meta.json" to bytes）
      * @return 导出的 ZIP 压缩包二进制数据
      */
-    fun createZip(entries: Map<String, ByteArray>): ByteArray
+    suspend fun createZip(entries: Map<String, ByteArray>): ByteArray
 }

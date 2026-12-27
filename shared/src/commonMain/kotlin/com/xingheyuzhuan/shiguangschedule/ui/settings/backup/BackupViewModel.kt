@@ -290,7 +290,7 @@ class BackupViewModel(
             sink.write(zipBytes)
             sink.flush()
 
-            _uiState.update { it.copy(isBusy = false, testResult = TestResult.Success) }
+            _uiState.update { it.copy(isBusy = false) }
             true
         } catch (e: Exception) {
             e.printStackTrace()
