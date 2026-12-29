@@ -1,14 +1,19 @@
-import { AbilityConstant, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
+import { ConfigurationConstant, UIAbility } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
+import { webview } from '@kit.ArkWeb';
 import { AppContextHolder, UiContextHolder } from './ContextHolder';
 import nativeApi from 'libentry.so';
 
 const DOMAIN = 0x0000;
 
 export default class EntryAbility extends UIAbility {
-  onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+  onCreate(): void {
     AppContextHolder.set(this.context);
+    try {
+      webview.WebviewController.initializeWebEngine();
+    } catch (err) {
+    }
     try {
       nativeApi.initRuntime(this.context);
     } catch (err) {
@@ -30,27 +35,31 @@ export default class EntryAbility extends UIAbility {
   onWindowStageCreate(windowStage: window.WindowStage): void {
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onWindowStageCreate');
 
-    const mainWindow = windowStage.getMainWindowSync();
+    try {
+      const mainWindow = windowStage.getMainWindowSync();
 
-    windowStage.loadContent('pages/Index', (err) => {
-      if (err.code) {
-        hilog.error(DOMAIN, 'testTag', 'Failed to load the content. Cause: %{public}s', JSON.stringify(err));
-        return;
-      }
-      hilog.info(DOMAIN, 'testTag', 'Succeeded in loading the content.');
-      try {
-        // 保存主窗口的 UIContext，供全局桥接模块使用
-        const uiContext = mainWindow.getUIContext();
-        if (uiContext !== undefined && uiContext.isAvailable()) {
-          UiContextHolder.set(uiContext);
-          hilog.info(DOMAIN, 'testTag', 'UIContext bound to UiContextHolder');
-        } else {
-          hilog.error(DOMAIN, 'testTag', 'UIContext is unavailable');
+      windowStage.loadContent('pages/Index', (err) => {
+        if (err.code) {
+          hilog.error(DOMAIN, 'testTag', 'Failed to load the content. Cause: %{public}s', JSON.stringify(err));
+          return;
         }
-      } catch (error) {
-        hilog.error(DOMAIN, 'testTag', 'Failed to bind UIContext. Cause: %{public}s', JSON.stringify(error));
-      }
-    });
+        hilog.info(DOMAIN, 'testTag', 'Succeeded in loading the content.');
+        try {
+          // 保存主窗口的 UIContext，供全局桥接模块使用
+          const uiContext = mainWindow.getUIContext();
+          if (uiContext !== undefined && uiContext.isAvailable()) {
+            UiContextHolder.set(uiContext);
+            hilog.info(DOMAIN, 'testTag', 'UIContext bound to UiContextHolder');
+          } else {
+            hilog.error(DOMAIN, 'testTag', 'UIContext is unavailable');
+          }
+        } catch (error) {
+          hilog.error(DOMAIN, 'testTag', 'Failed to bind UIContext. Cause: %{public}s', JSON.stringify(error));
+        }
+      });
+    } catch (error) {
+      hilog.error(DOMAIN, 'testTag', 'Failed to create window stage. Cause: %{public}s', JSON.stringify(error));
+    }
   }
 
   onWindowStageDestroy(): void {

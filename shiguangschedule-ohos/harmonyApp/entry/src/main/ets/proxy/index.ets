@@ -3,3 +3,4 @@ import './AppInfo';
 import './FileKitBridge';
 import './ZipBridge';
 import './ToastBridge';
+import './WebViewBridge';

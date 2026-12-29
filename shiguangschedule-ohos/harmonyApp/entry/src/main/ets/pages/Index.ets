@@ -1,6 +1,8 @@
 import { ArkUIViewController, Compose } from '@cpf-kmp-cmp/compose';
+import { registerComposeInteropBuilder } from '@cpf-kmp-cmp/compose/src/main/ets/compose/ArkUIView';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import nativeApi from 'libentry.so';
+import { shiguangWebViewBuilder } from '../webview/WebViewBuilder';
 // 挂载 K/N 动态加载的 proxy 模块
 import '../proxy/index';
 
@@ -20,6 +22,7 @@ struct Index {
       return;
     }
     try {
+      registerComposeInteropBuilder('ShiguangWebView', shiguangWebViewBuilder);
       this.controller = nativeApi.MainArkUIViewController();
       const state = this.controller ? 'created' : 'not_created';
       hilog.info(DOMAIN, 'Compose', 'controller init state: %{public}s', state);
