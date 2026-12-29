@@ -4,3 +4,4 @@ import './FileKitBridge';
 import './ZipBridge';
 import './ToastBridge';
 import './WebViewBridge';
+import './CalendarBridge';

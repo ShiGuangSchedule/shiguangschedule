@@ -19,6 +19,10 @@
     {
       "name": "internet_permission_reason",
       "value": "用于教务适配相关与同步数据"
+    },
+    {
+      "name": "calendar_permission_reason",
+      "value": "用于将课程表日程写入系统日历"
     }
   ]
 }
