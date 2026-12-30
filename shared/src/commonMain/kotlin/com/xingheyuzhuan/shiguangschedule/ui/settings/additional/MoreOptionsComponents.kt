@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -33,6 +34,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.xingheyuzhuan.shiguangschedule.ui.components.settingsgroup.items.SettingsIcon
 import com.xingheyuzhuan.shiguangschedule.ui.components.settingsgroup.items.SettingsSwitchRow
+import com.xingheyuzhuan.shiguangschedule.ui.theme.LocalIsDarkTheme
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
@@ -40,7 +42,8 @@ import shiguangschedule.shared.generated.resources.Res
 import shiguangschedule.shared.generated.resources.a11y_app_icon
 import shiguangschedule.shared.generated.resources.build_24px
 import shiguangschedule.shared.generated.resources.developer_mode_24px
-import shiguangschedule.shared.generated.resources.ic_launcher
+import shiguangschedule.shared.generated.resources.ic_launcher_foreground
+import shiguangschedule.shared.generated.resources.ic_launcher_foreground_dark
 import shiguangschedule.shared.generated.resources.item_developer_options
 
 /**
@@ -53,12 +56,21 @@ fun DynamicAppIconHeader(
     modifier: Modifier = Modifier
 ) {
     var clickCount by remember { mutableIntStateOf(0) }
+    val isDarkTheme = LocalIsDarkTheme.current
+    val iconForeground = if (isDarkTheme) {
+        Res.drawable.ic_launcher_foreground_dark
+    } else {
+        Res.drawable.ic_launcher_foreground
+    }
+    val iconShape = RoundedCornerShape(24.dp)
 
     Box(modifier = modifier.size(120.dp)) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(24.dp))
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, iconShape)
+                .clip(iconShape)
+                .background(MaterialTheme.colorScheme.surface)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null
@@ -72,10 +84,10 @@ fun DynamicAppIconHeader(
             contentAlignment = Alignment.Center
         ) {
             Image(
-                painter = painterResource(Res.drawable.ic_launcher),
+                painter = painterResource(iconForeground),
                 contentDescription = stringResource(Res.string.a11y_app_icon),
                 modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
+                contentScale = ContentScale.Fit
             )
         }
 

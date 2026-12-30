@@ -53,6 +53,7 @@ import com.xingheyuzhuan.shiguangschedule.service.DesktopAppController
 import com.xingheyuzhuan.shiguangschedule.ui.components.BrowserExtensionDetailsDialog
 import com.xingheyuzhuan.shiguangschedule.ui.settings.SettingsViewModel
 import com.xingheyuzhuan.shiguangschedule.ui.settings.additional.PlatformLocaleManager
+import com.xingheyuzhuan.shiguangschedule.ui.theme.LocalIsDarkTheme
 import com.xingheyuzhuan.shiguangschedule.ui.theme.ShiguangScheduleTheme
 import com.xingheyuzhuan.shiguangschedule.ui.theme.rememberSystemDark
 import dev.nucleusframework.application.DecoratedWindow
@@ -62,6 +63,7 @@ import dev.nucleusframework.application.nucleusApplication
 import dev.nucleusframework.autolaunch.AutoLaunch
 import dev.nucleusframework.window.DecoratedWindowDefaults
 import dev.nucleusframework.window.LocalWindowChromeInsets
+import dev.nucleusframework.window.TitleBarPlacement
 import dev.nucleusframework.window.WindowAppearance
 import dev.nucleusframework.window.WindowAppearanceMode
 import dev.nucleusframework.window.WindowBackground
@@ -87,6 +89,7 @@ import shiguangschedule.shared.generated.resources.app_name
 import shiguangschedule.shared.generated.resources.build_24px
 import shiguangschedule.shared.generated.resources.extension_24px
 import shiguangschedule.shared.generated.resources.ic_launcher_foreground
+import shiguangschedule.shared.generated.resources.ic_launcher_foreground_dark
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.PrintStream
@@ -247,7 +250,10 @@ fun main(args: Array<String>) {
             },
             state = mainWindowState,
             title = stringResource(Res.string.app_name),
-            icon = painterResource(Res.drawable.ic_launcher_foreground)
+            icon = painterResource(
+                if (rememberSystemDark()) Res.drawable.ic_launcher_foreground_dark
+                else Res.drawable.ic_launcher_foreground
+            )
         ) {
             var needsPostFullscreenHideGuard by remember { mutableStateOf(false) }
 
@@ -296,7 +302,7 @@ fun main(args: Array<String>) {
             }
 
             DesktopWindowThemeWrapper {
-                val isDark = rememberSystemDark()
+                val isDark = LocalIsDarkTheme.current
 
                 WindowAppearance(
                     if (isDark) WindowAppearanceMode.Dark else WindowAppearanceMode.Light
@@ -305,9 +311,9 @@ fun main(args: Array<String>) {
                 WindowBackground(Color.Transparent)
 
                 WindowScaffold(
+                    titleBarPlacement = TitleBarPlacement.Overlay(),
                     titleBar = {
                         val insets = LocalWindowChromeInsets.current
-                        val titleBarBg = MaterialTheme.colorScheme.surfaceContainer
 
                         val viewModel: SettingsViewModel = koinViewModel()
                         val state by viewModel.uiState.collectAsState()
@@ -317,7 +323,6 @@ fun main(args: Array<String>) {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp)
-                                .background(titleBarBg)
                                 .windowDragArea(),
                         ) {
                             Row(
@@ -335,7 +340,13 @@ fun main(args: Array<String>) {
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Image(
-                                            painter = painterResource(Res.drawable.ic_launcher_foreground),
+                                            painter = painterResource(
+                                                if (LocalIsDarkTheme.current) {
+                                                    Res.drawable.ic_launcher_foreground_dark
+                                                } else {
+                                                    Res.drawable.ic_launcher_foreground
+                                                }
+                                            ),
                                             contentDescription = null,
                                             modifier = Modifier.fillMaxSize(),
                                             contentScale = ContentScale.Fit
@@ -403,25 +414,31 @@ fun main(args: Array<String>) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(contentPadding)
+                            .background(MaterialTheme.colorScheme.background)
                             .dragAndDropTarget(
                                 shouldStartDragAndDrop = { true },
                                 target = fileDropState.target
                             )
                     ) {
-                        if (fatalError != null) {
-                            SelectionContainer(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(16.dp)
-                            ) {
-                                Text(
-                                    text = "应用运行遇到严重错误:\n\n$fatalError",
-                                    modifier = Modifier.verticalScroll(rememberScrollState())
-                                )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(contentPadding)
+                        ) {
+                            if (fatalError != null) {
+                                SelectionContainer(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(16.dp)
+                                ) {
+                                    Text(
+                                        text = "应用运行遇到严重错误:\n\n$fatalError",
+                                        modifier = Modifier.verticalScroll(rememberScrollState())
+                                    )
+                                }
+                            } else {
+                                App()
                             }
-                        } else {
-                            App()
                         }
                     }
 

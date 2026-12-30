@@ -10,6 +10,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.xingheyuzhuan.shiguangschedule.service.DesktopAppController
 import com.xingheyuzhuan.shiguangschedule.ui.settings.additional.PlatformLocaleManager
+import com.xingheyuzhuan.shiguangschedule.ui.theme.rememberSystemDark
 import dev.nucleusframework.autolaunch.AutoLaunch
 import dev.nucleusframework.autolaunch.AutoLaunchResult
 import dev.nucleusframework.autolaunch.AutoLaunchState
@@ -22,6 +23,7 @@ import org.koin.compose.koinInject
 import shiguangschedule.shared.generated.resources.Res
 import shiguangschedule.shared.generated.resources.app_name
 import shiguangschedule.shared.generated.resources.ic_launcher_foreground
+import shiguangschedule.shared.generated.resources.ic_launcher_foreground_dark
 import shiguangschedule.shared.generated.resources.tray_auto_launch
 import shiguangschedule.shared.generated.resources.tray_auto_launch_disabled
 import shiguangschedule.shared.generated.resources.tray_close_app
@@ -37,7 +39,10 @@ fun DesktopTray() {
 
     key(langVersion) {
         Tray(
-            icon = painterResource(Res.drawable.ic_launcher_foreground),
+            icon = painterResource(
+                if (rememberSystemDark()) Res.drawable.ic_launcher_foreground_dark
+                else Res.drawable.ic_launcher_foreground
+            ),
             tooltip = stringResource(Res.string.app_name),
             primaryAction = {
                 appController.requestShowWindow()
