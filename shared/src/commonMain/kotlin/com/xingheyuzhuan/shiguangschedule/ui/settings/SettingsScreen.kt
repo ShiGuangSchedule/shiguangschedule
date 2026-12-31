@@ -490,6 +490,7 @@ private fun AdvancedSettingsSection(
                         isPlatformSupported(TargetPlatform.ANDROID) -> Destination.AndroidNotificationSettings
                         isPlatformSupported(TargetPlatform.IOS) -> Destination.IosNotificationSettings
                         isPlatformSupported(TargetPlatform.desktop) -> Destination.DesktopNotificationSettings
+                        isPlatformSupported(TargetPlatform.OHOS) -> Destination.OhosNotificationSettings
                         else -> return@SettingsRow
                     }
                     onNavigate(destination)

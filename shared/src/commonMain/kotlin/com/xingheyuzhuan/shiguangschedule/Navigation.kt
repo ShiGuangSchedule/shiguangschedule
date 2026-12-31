@@ -91,6 +91,9 @@ sealed interface Destination : NavKey {
     // Desktop 平台专属页面
     @Serializable data object DesktopNotificationSettings : DesktopDestination
 
+    // OHOS 平台专属页面
+    @Serializable data object OhosNotificationSettings : OhosDestination
+
     @Serializable
     data class DesktopExtensionBridgeSettings(
         val schoolId: String? = null,
